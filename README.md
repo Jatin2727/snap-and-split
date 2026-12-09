@@ -53,13 +53,23 @@ Copy `.env.example` to `.env` and set **one** key. `.env` is git-ignored; never 
 
 With no key the app runs in **demo mode**: a sample receipt and a rule-based assistant, both labelled in the UI.
 
+## Turning on the real AI
+1. Get a Gemini API key from Google AI Studio (https://aistudio.google.com/apikey).
+2. Copy `.env.example` to `.env` and paste the key after `GEMINI_API_KEY=`. Never paste it into chat, code or a commit.
+3. Restart the server. Settings → AI should now show **Gemini** instead of Demo Mode.
+4. Put a few receipt photos in `test-receipts/` (git-ignored) and run `npm run ai:check -- test-receipts`.
+   It reads each photo with the real model, checks that rows + tax + tip equal the printed total, runs the
+   split assistant on four instructions, and prints the tokens and cost, which are also added to `CREDITS_LOG.md`.
+   Optional: next to `bill.jpg` add `bill.expected.json` like `{"total": 688.95, "items": 4}` to check against the paper receipt.
+
 ## Commands
 | Command | What it does |
 |---|---|
 | `npm start` | back end + built app + landing page on :8787 |
 | `npm run dev` | API and front end with hot reload |
 | `npm run build` | build the front end into `dist/` |
-| `npm test` | 8 unit tests (split maths, assistant behaviour) |
+| `npm test` | 18 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
+| `npm run ai:check` | live check against the real AI; needs a key, costs a few cents |
 | `npm run e2e` | starts a server on :8799 and runs 24 end-to-end checks (demo mode, no AI spend) |
 | `npm run typecheck` | TypeScript check |
 | `npm run assets` | regenerate sounds and icons |
@@ -80,7 +90,7 @@ AI_LOG.md, CREDITS_LOG.md   AI process log and token/credit log
 ```
 
 ## Known limits
-- Reading real receipt photos needs an AI key and has not been verified yet; only demo mode has been tested.
+- The Gemini integration is covered by offline contract tests, but it has not yet been run against the live API or a real receipt photo (no key was available). Run `npm run ai:check -- test-receipts` to verify it.
 - The promo video is a storyboard (`docs/promo-video.md`), not a rendered file.
 - Saved bills live in the browser's localStorage and in `data/` on the server; there are no user accounts.
 

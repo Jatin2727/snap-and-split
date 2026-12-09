@@ -6,7 +6,7 @@ One place for every AI credit this project has spent.
 - **Section 2** is kept by hand for AI tools used while building (coding agent, image, voice, music).
 - Raw per-call rows: `logs/ai-usage.jsonl`. Prices are per 1M tokens (see PRICES in server/usage.ts); costs are estimates.
 
-_Last updated: 2026-12-09T08:07:26.382Z_
+_Last updated: 2026-12-09T08:16:30.040Z_
 
 ## 1. In-app AI calls (automatic)
 

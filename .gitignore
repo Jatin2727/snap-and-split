@@ -6,3 +6,6 @@ data/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+# Your own receipt photos for `npm run ai:check` (may contain personal details)
+test-receipts/

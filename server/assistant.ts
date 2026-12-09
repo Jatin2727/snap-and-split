@@ -65,7 +65,13 @@ export function execute(start: SplitState, plan: FnCall[]): { state: SplitState;
   const calls: ToolCallLog[] = [];
   const notes: string[] = [];
   let clarification: Clarification | null = null;
-  for (const c of plan) {
+  // Structured-output guard: a model may return a question together with changes. Asking wins, and
+  // nothing else runs, so the bill never changes on a guess. Only functions we defined are executed.
+  const known = new Set(TOOL_DEFS.map((t) => t.name));
+  const question = plan.find((c) => c.name === "ask_clarification");
+  const safe = (question ? [question] : plan).filter((c) => c && typeof c.name === "string").slice(0, 24);
+  for (const c of safe) {
+    if (!known.has(c.name)) { calls.push({ name: c.name, input: c.args, ok: false, result: `"${c.name}" is not a function this app defines.` }); continue; }
     const out = applyTool(state, c.name, c.args);
     state = out.state;
     calls.push({ name: c.name, input: c.args, ok: out.ok, result: out.result });

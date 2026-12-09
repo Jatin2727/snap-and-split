@@ -29,23 +29,44 @@ export class LlmError extends Error {
 
 interface GeminiPart { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; inlineData?: { mimeType: string; data: string } }
 
-async function gemini(feature: string, body: Record<string, unknown>, note?: string): Promise<GeminiPart[]> {
-  const started = Date.now();
+interface GeminiResponse {
+  error?: { message?: string };
+  promptFeedback?: { blockReason?: string };
+  candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[];
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number };
+}
+
+const RETRY_STATUS = new Set([429, 500, 503]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** One generateContent call. The key travels in a header, never in the URL, so it cannot end up in logs. */
+async function geminiOnce(body: Record<string, unknown>): Promise<{ res: Response; json: GeminiResponse }> {
   let res: Response;
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": geminiKey() },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS) || 60_000),
     });
-  } catch {
+  } catch (e) {
+    if ((e as Error)?.name === "TimeoutError") throw new LlmError("The AI took too long to answer. Try again.", 504);
     throw new LlmError("Could not reach the AI service. Check your internet connection.", 503);
   }
-  const json = (await res.json().catch(() => ({}))) as {
-    error?: { message?: string };
-    candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[];
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number };
-  };
+  return { res, json: (await res.json().catch(() => ({}))) as GeminiResponse };
+}
+
+async function gemini(feature: string, body: Record<string, unknown>, note?: string): Promise<GeminiPart[]> {
+  const started = Date.now();
+  const request = { ...body, generationConfig: { temperature: 0, ...(body.generationConfig as object | undefined) } };
+  let { res, json } = await geminiOnce(request);
+  // One retry for transient failures and for the model emitting a function call the API could not parse.
+  const malformed = () => res.ok && json.candidates?.[0]?.finishReason === "MALFORMED_FUNCTION_CALL";
+  if (RETRY_STATUS.has(res.status) || malformed()) {
+    if (malformed()) logGeminiUsage(feature, json, Date.now() - started, "malformed function call, retried");
+    await sleep(Number(process.env.LLM_RETRY_MS ?? 1200));
+    ({ res, json } = await geminiOnce(request));
+  }
   if (!res.ok) {
     const msg = json.error?.message || res.statusText;
     if (res.status === 429) throw new LlmError("The AI is busy or out of quota. Wait a few seconds and try again.", 429);
@@ -53,21 +74,54 @@ async function gemini(feature: string, body: Record<string, unknown>, note?: str
     if (res.status === 401 || res.status === 403) throw new LlmError("The Gemini API key is missing or not allowed. Check GEMINI_API_KEY in .env.", 401);
     throw new LlmError(`AI error (${res.status}): ${msg}`, res.status);
   }
-  const u = json.usageMetadata ?? {};
+  logGeminiUsage(feature, json, Date.now() - started, note);
+  const cand = json.candidates?.[0];
+  if (!cand?.content?.parts?.length) {
+    const why = cand?.finishReason ?? json.promptFeedback?.blockReason ?? "no candidate";
+    if (why === "MAX_TOKENS") throw new LlmError("The receipt was too long to read in one go. Photograph it in two parts.");
+    if (/SAFETY|BLOCK|PROHIBITED|RECITATION/.test(why)) throw new LlmError("The AI declined to process this. Try a clearer photo or different wording.", 400);
+    throw new LlmError(`The AI returned nothing (${why}). Try again.`);
+  }
+  return cand.content.parts;
+}
+
+function logGeminiUsage(feature: string, json: GeminiResponse, ms: number, note?: string) {
+  const u = json.usageMetadata;
+  if (!u) return;
   logUsage(feature, GEMINI_MODEL, {
     input_tokens: (u.promptTokenCount ?? 0) - (u.cachedContentTokenCount ?? 0),
     cache_read_input_tokens: u.cachedContentTokenCount ?? 0,
     output_tokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
-  }, Date.now() - started, note);
-  const cand = json.candidates?.[0];
-  if (!cand?.content?.parts?.length) throw new LlmError(`The AI returned nothing (${cand?.finishReason ?? "no candidate"}). Try again.`);
-  return cand.content.parts;
+  }, ms, note);
+}
+
+/**
+ * Gemini function declarations accept an OpenAPI-style subset of JSON Schema. Keep only the keywords it
+ * documents, and turn `type: ["x", "null"]` into `nullable`, so a schema edit elsewhere cannot break the call.
+ */
+const GEMINI_KEYS = new Set(["type", "description", "enum", "format", "nullable", "properties", "required", "items", "minItems", "maxItems", "minimum", "maximum"]);
+export function toGeminiSchema(schema: unknown): unknown {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema as Record<string, unknown>)) {
+    if (!GEMINI_KEYS.has(k)) continue;
+    if (k === "type" && Array.isArray(v)) {
+      const real = v.filter((t) => t !== "null");
+      out.type = real[0] ?? "string";
+      if (real.length !== v.length) out.nullable = true;
+    } else if (k === "properties" && v && typeof v === "object") {
+      out.properties = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([name, s]) => [name, toGeminiSchema(s)]));
+    } else if (k === "items") out.items = toGeminiSchema(v);
+    else if (k === "enum" && Array.isArray(v)) out.enum = [...v];
+    else out[k] = v;
+  }
+  return out;
 }
 
 const toGeminiTool = (t: ToolDef) => ({
   name: t.name,
   description: t.description,
-  ...(Object.keys(t.input_schema.properties).length ? { parameters: t.input_schema } : {}),
+  ...(Object.keys(t.input_schema.properties).length ? { parameters: toGeminiSchema(t.input_schema) } : {}),
 });
 
 /* ----------------------------- public API ----------------------------- */

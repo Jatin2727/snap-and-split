@@ -131,6 +131,8 @@ export async function parseReceipt(imageBase64: string, mediaType: string): Prom
     return { receipt: { ...demoReceipt(), items }, expanded, demo: true };
   }
   if (!MEDIA.has(mediaType)) throw new Error(`Unsupported image type ${mediaType}. Use a JPEG or PNG photo.`);
+  if (!/^[A-Za-z0-9+/]+=*$/.test(imageBase64.slice(0, 4000))) throw new Error("That upload is not a valid image. Try taking the photo again.");
+  if (imageBase64.length > 14_000_000) throw new Error("That photo is too large. Retake it or upload a smaller one (under 10 MB).");
 
   const raw = await visionExtract("receipt_parse", SYSTEM, SUBMIT_TOOL, imageBase64, mediaType, "Read this receipt and call submit_receipt.");
   const receipt = toReceipt(raw, "ai");

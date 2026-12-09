@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const ROOT = process.cwd();
+const ROOT = process.env.USAGE_DIR || process.cwd(); // tests point this at a temp folder so fake calls never reach the real log
 const JSONL = path.join(ROOT, "logs", "ai-usage.jsonl");
 const MANUAL = path.join(ROOT, "logs", "build-usage.json");
 const MD = path.join(ROOT, "CREDITS_LOG.md");
