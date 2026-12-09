@@ -158,6 +158,45 @@ test("forged address headers cannot dodge a limit", async () => {
   } finally { setEnv({ RENDER: "" }); }
 });
 
+test("the installed Android app: cross-origin access with a bearer grant, no cookies", async () => {
+  const APP = "https://localhost";
+  const pre = await call("OPTIONS", "/api/assistant", undefined, { origin: APP, "access-control-request-method": "POST", "access-control-request-headers": "content-type,authorization" });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get("access-control-allow-origin"), APP);
+  assert.match(pre.headers.get("access-control-allow-headers") ?? "", /authorization/);
+  assert.equal(pre.headers.get("access-control-allow-credentials"), null, "cookies are never allowed cross-origin");
+  // Other sites get no CORS headers and their writes are still refused.
+  const evil = await call("OPTIONS", "/api/assistant", undefined, { origin: "https://evil.example", "access-control-request-method": "POST" });
+  assert.equal(evil.headers.get("access-control-allow-origin"), null);
+  assert.equal((await call("POST", "/api/assistant", { state: state(), text: "hi" }, { origin: "https://evil.example" })).status, 403);
+
+  // Guest from the app: demo.
+  assert.equal((await call("GET", "/api/health", undefined, { origin: APP })).json.provider, "demo");
+  // Unlock from the app: token in the reply, no cookie. From the website: cookie, no token.
+  assert.equal((await call("POST", "/api/access", { code: "wrong-wrong-wrong" }, { origin: APP })).status, 401);
+  const ok = await call("POST", "/api/access", { code: CODE }, { origin: APP });
+  assert.equal(ok.status, 200);
+  assert.match(ok.json.token, /^v1\.\d+\.[\w-]+\.[\w-]+$/);
+  assert.equal(ok.headers.get("set-cookie"), null);
+  assert.ok(!ok.json.token.includes(CODE));
+  const web = await call("POST", "/api/access", { code: CODE });
+  assert.equal(web.json.token, undefined, "the website never receives the token");
+  const auth = { origin: APP, authorization: `Bearer ${ok.json.token}` };
+  assert.equal((await call("GET", "/api/health", undefined, auth)).json.provider, "gemini");
+  const a = await call("POST", "/api/assistant", { state: state(), text: "Priya paid the bill", history: [] }, auth);
+  assert.equal(a.status, 200); assert.equal(a.json.provider, "gemini"); assert.equal(googleCalls, 1);
+  assert.equal((await call("GET", "/api/usage", undefined, auth)).status, 200);
+  // Forged or tampered tokens are guests; the per-device limit applies to the token's session.
+  for (const bad of ["v1.9999999999999.abc.forged", ok.json.token.slice(0, -3) + "AAA", ok.json.token.replace(/v1\.\d+/, "v1.9999999999999"), ""]) {
+    assert.equal((await call("GET", "/api/health", undefined, { origin: APP, authorization: `Bearer ${bad}` })).json.provider, "demo");
+  }
+  setEnv({ AI_RATE_PER_SESSION: "1" }); resetLimits();
+  assert.equal((await call("POST", "/api/assistant", { state: state(), text: "Priya paid", history: [] }, auth)).status, 200);
+  assert.equal((await call("POST", "/api/assistant", { state: state(), text: "Priya paid", history: [] }, auth)).status, 429);
+  setEnv({ BETA_ACCESS_CODE: "a-different-code-456" });
+  assert.equal((await call("GET", "/api/health", undefined, auth)).json.provider, "demo", "changing the code cancels app grants too");
+});
+
 test("shared bills, notes and usage are closed to guests", async () => {
   for (const [m, u, b] of [["POST", "/api/bills", { state: state() }], ["GET", "/api/notes"], ["POST", "/api/notes", { text: "x" }], ["DELETE", "/api/notes/n1"], ["POST", "/api/insights", { question: "total?" }], ["GET", "/api/usage"]] as const) {
     assert.equal((await call(m, u, b)).status, 403, `${m} ${u}`);

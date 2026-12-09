@@ -12,3 +12,10 @@ test-receipts/
 
 # Saved web pages dropped into the project by mistake
 *_files/
+
+# Android app
+dist-android/
+# Signing keys and their passwords must never be committed
+*.jks
+*.keystore
+android/keystore.properties

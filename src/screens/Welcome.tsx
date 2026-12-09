@@ -10,7 +10,9 @@ export function Welcome({ initial, onDone }: { initial: string; onDone: (name: s
     { icon: ReceiptText, title: "Settle it", text: "Exact amounts for everyone, ready to share." },
   ];
   return (
-    <div className="welcome grad flex h-full flex-col overflow-y-auto px-6 pb-8 pt-12 text-white">
+    <div className={cx("welcome grad flex h-full flex-col overflow-y-auto px-6 text-white",
+      // In the Android app this screen runs edge to edge, so keep clear of the status and navigation bars.
+      __NATIVE__ ? "pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[max(3rem,calc(env(safe-area-inset-top)+1.5rem))]" : "pb-8 pt-12")}>
       <div className="rise flex items-center gap-3">
         <div className="rounded-2xl bg-white/15 p-1.5 backdrop-blur"><Logo size={44} /></div>
         <div>

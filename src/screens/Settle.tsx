@@ -6,6 +6,17 @@ import { api } from "../lib/api.ts";
 import { db, summaryText } from "../lib/store.ts";
 import { Avatar, Button, Card, Empty, Header, cx, useApp } from "../ui.tsx";
 
+/** Older copy method, for web views and browsers that refuse the clipboard API. */
+function legacyCopy(text: string): boolean {
+  const t = document.createElement("textarea");
+  t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+  document.body.appendChild(t); t.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  t.remove();
+  return ok;
+}
+
 export function Settle() {
   const app = useApp();
   const state = app.state;
@@ -21,16 +32,26 @@ export function Settle() {
   const existingId = db.currentId();
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); app.toast("Summary copied"); } catch { app.toast("Couldn't copy in this browser. Use Share or Export instead.", "error"); }
+    try { await navigator.clipboard.writeText(text); app.toast("Summary copied"); }
+    catch { if (legacyCopy(text)) app.toast("Summary copied"); else app.toast("Couldn't copy in this browser. Use Share or Export instead.", "error"); }
   };
   const share = async () => {
-    if (navigator.share) { try { await navigator.share({ title: "Snap & Split", text }); } catch { /* user closed the sheet */ } }
+    // Android app: the phone's own share sheet (the browser one does not exist inside an app).
+    if (__NATIVE__ && (await (await import("../lib/native.ts")).shareText("Snap & Split", text))) return;
+    if (!__NATIVE__ && navigator.share) { try { await navigator.share({ title: "Snap & Split", text }); } catch { /* user closed the sheet */ } }
     else { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener"); }
   };
-  const download = () => {
+  const download = async () => {
+    const name = `split-${(state.receipt.merchant || "bill").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`;
+    if (__NATIVE__) {
+      // Android app: a web view cannot download, so the file goes to the share sheet (save to Drive or Files, or send it).
+      const native = await import("../lib/native.ts");
+      if (!(await native.shareTextFile(name, text)) && !(await native.shareText("Snap & Split", text))) app.toast("Couldn't export on this phone. Use Copy instead.", "error");
+      return;
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    a.download = `split-${(state.receipt.merchant || "bill").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`;
+    a.download = name;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -132,7 +153,7 @@ export function Settle() {
       <div className="mx-5 mt-4 grid grid-cols-3 gap-2.5">
         <Button variant="ghost" className="!px-2" onClick={() => void copy()}><Copy size={16} /> Copy</Button>
         <Button variant="ghost" className="!px-2" onClick={() => void share()}><Share2 size={16} /> Share</Button>
-        <Button variant="ghost" className="!px-2" onClick={download}><Download size={16} /> Export</Button>
+        <Button variant="ghost" className="!px-2" onClick={() => void download()}><Download size={16} /> Export</Button>
       </div>
       <div className="mx-5 mt-3">
         <Button variant="success" className="w-full" onClick={finish}><CheckCircle2 size={18} /> {existingId ? "Save changes" : "Save split & finish"}</Button>

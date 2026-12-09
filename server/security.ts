@@ -94,10 +94,20 @@ function readCookie(req: Request, name: string): string {
   return "";
 }
 
+/**
+ * Origins of the installed Android app. Its pages are served from inside the app ("https://localhost" is
+ * Capacitor's fixed address, not a real web server), so the browser treats the API as another site.
+ * Cookies are not sent in that situation; the app carries the same signed grant as a bearer token instead.
+ */
+const appOrigins = () => ["https://localhost", "capacitor://localhost", ...(process.env.APP_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean)];
+export const isAppOrigin = (origin: unknown) => typeof origin === "string" && appOrigins().includes(origin);
+
 /** The session id inside a valid, unexpired grant; "" otherwise. Changing BETA_ACCESS_CODE cancels every grant. */
 export function grantSession(req: Request): string {
   if (!betaCode()) return "";
-  const [v, exp, sid, sig] = readCookie(req, COOKIE).split(".");
+  const auth = req.headers.authorization || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : readCookie(req, COOKIE);
+  const [v, exp, sid, sig] = token.split(".");
   if (v !== "v1" || !exp || !sid || !sig) return "";
   if (!sameBytes(sig, sign(`v1.${exp}.${sid}`))) return "";
   return Number(exp) > Date.now() ? sid : "";
@@ -125,7 +135,10 @@ export async function unlock(req: Request, res: Response): Promise<void> {
     throw new HttpError(401, "That access code is not right.");
   }
   const body = `v1.${Date.now() + GRANT_DAYS * 864e5}.${crypto.randomBytes(12).toString("base64url")}`;
-  setGrant(req, res, `${body}.${sign(body)}`, GRANT_DAYS * 86400);
+  const token = `${body}.${sign(body)}`;
+  // The website gets an HttpOnly cookie and never sees the token. Only the installed app receives it in the reply.
+  if (isAppOrigin(req.headers.origin)) { res.json({ granted: true, token }); return; }
+  setGrant(req, res, token, GRANT_DAYS * 86400);
   res.json({ granted: true });
 }
 
@@ -175,10 +188,20 @@ export function shield(req: Request, res: Response, next: NextFunction): void {
   if (isProduction()) res.setHeader("Strict-Transport-Security", "max-age=15552000");
   if (!req.path.startsWith("/api/")) return next();
   res.setHeader("Cache-Control", "no-store");
+  const fromApp = isAppOrigin(req.headers.origin);
+  if (fromApp) {
+    // Cross-origin access for the installed app only, and without cookies (no Allow-Credentials).
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin as string);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "content-type, authorization");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Max-Age", "600");
+    if (req.method === "OPTIONS") { res.status(204).end(); return; }
+  }
   try {
     if (req.path !== "/api/health") take(`api:${clientIp(req)}`, num("API_RATE_PER_MIN", 120), 60_000, "Too many requests. Slow down and try again in a minute.");
     const origin = req.headers.origin;
-    if (origin && req.method !== "GET" && req.method !== "HEAD") {
+    if (origin && !fromApp && req.method !== "GET" && req.method !== "HEAD") {
       const allowed = [req.headers.host, process.env.RENDER ? req.headers["x-forwarded-host"] : undefined, process.env.RENDER_EXTERNAL_HOSTNAME].filter(Boolean);
       let host = "";
       try { host = new URL(origin).host; } catch { /* malformed origin */ }

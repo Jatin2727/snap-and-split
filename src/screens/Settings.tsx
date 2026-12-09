@@ -91,10 +91,10 @@ export function Settings() {
         <p className="mt-2 text-xs text-muted">Receipt photos are sent to the AI provider only to read them. Full log: CREDITS_LOG.md.</p>
       </Card>
 
-      <Card className="mx-5 mt-3">
+      {!__NATIVE__ && <Card className="mx-5 mt-3">
         <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone size={16} className="text-brand" /> Install on your phone</p>
         <p className="mt-1.5 text-xs leading-relaxed text-muted">In Chrome on Android, open the ⋮ menu and choose <b>Install app</b> or <b>Add to Home screen</b>. On iPhone, use Safari's Share button, then <b>Add to Home Screen</b>. Saved bills work offline; scanning and the assistant need a connection.</p>
-      </Card>
+      </Card>}
 
       <Card className="mx-5 mt-3">
         <div className="flex items-center gap-3">

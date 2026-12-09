@@ -75,7 +75,7 @@ for you to check; nothing is sent until you press send. The speaker button in th
 | `npm start` | back end + built app + landing page on :8787 |
 | `npm run dev` | API and front end with hot reload |
 | `npm run build` | build the front end into `dist/` |
-| `npm test` | 32 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
+| `npm test` | 34 unit tests: split maths, assistant behaviour, Gemini request/response contract, voice replies, public-server protection (offline) |
 | `npm run ai:live` | live end-to-end test on a receipt image with known numbers, then the assistant; needs a key, under 1 cent |
 | `npm run ai:voice` | live check of the voice commands (sent as raw speech-to-text) against the real AI |
 | `npm run ai:check -- test-receipts` | live check on your own receipt photos; needs a key |
@@ -83,6 +83,9 @@ for you to check; nothing is sent until you press send. The speaker button in th
 | `npm run typecheck` | TypeScript check |
 | `npm run assets` | regenerate sounds and icons |
 | `npm run screenshots` | re-capture store screenshots (server must be running) |
+| `npm run android:debug` | build the Android debug APK (needs Java 21 and the Android SDK; see "Android app") |
+| `npm run android:release` | build the Android release APK (signed when `android/keystore.properties` exists) |
+| `npm run android:sync` | rebuild the Android web bundle and copy it into `android/` without building an APK |
 
 ## Project structure
 ```
@@ -90,6 +93,7 @@ shared/    types, integer-cent split engine, the assistant's defined functions
 server/    Express API: receipt parsing, assistant, retrieval, usage logging
 src/       React + Tailwind PWA (8 screens)
 public/    PWA manifest, service worker, icons, sounds
+android/   Android app project (Capacitor); `npm run android:debug` builds the APK
 landing/   one-page marketing site (served at /)
 brand/     logo, icon, store screenshots, sounds
 docs/      store listing (EN/HI/MR), brand kit, promo storyboard
@@ -141,3 +145,60 @@ No persistent disk is needed. Each person's bills live in their own browser. The
 
 ### Install on Android
 Open `https://<your-service>.onrender.com/app/` in Chrome, tap the ⋮ menu, then **Install app** (or **Add to Home screen**). The app then opens full screen from its own icon. Saved bills open offline; scanning and the assistant need a connection.
+
+## Android app (APK)
+
+The same React app is also packaged as an installable Android app with [Capacitor](https://capacitorjs.com). The website and the PWA are unchanged; the Android app is a second build of the same source code.
+
+| | Website / PWA | Android app |
+|---|---|---|
+| Build | `npm run build` → `dist/` | `npm run android:debug` → `dist-android/` → `android/` → APK |
+| Server | the address the page came from (`/api/...`) | `https://snap-and-split.onrender.com` (set in `vite.config.ts`; override with `SS_API_BASE`) |
+| Beta access | HttpOnly cookie | signed token kept inside the app and sent in an `Authorization` header (an app's pages are a different site, so the website's cookie is not sent) |
+| Voice input | browser Web Speech API | Android's speech recogniser, through a native plugin |
+| Spoken replies | browser speech synthesis | Android text-to-speech, through a native plugin |
+| Share and Export | the browser's share sheet (or a WhatsApp link) and a file download | the phone's share sheet; Export hands it a `.txt` file to save to Drive or Files, or to send |
+| Offline | saved bills open after the first visit | the whole app opens; scanning and the assistant still need a connection |
+
+- **Package ID** `com.snapandsplit.app`, version 1.0.0 (code 1), Android 8.0 or newer.
+- **No secrets in the app.** The Gemini key stays on the server. The APK contains only the server's public address.
+- **Native parts:** speech recognition, text-to-speech, share sheet, file writing and the back button come from Capacitor plugins. Everything else is the same code as the website.
+- **Permissions:** Internet and Microphone. There is no Camera or storage permission on purpose: "Take photo" hands over to the phone's own camera app and "Upload" to the system photo picker, and neither needs one.
+- **Server:** it must run a version that includes the Android work (it answers cross-origin calls only from the app's own origin, `https://localhost` inside the Android web view; more can be added with `APP_ORIGINS`) and have `GEMINI_API_KEY` and `BETA_ACCESS_CODE` set. Until then the app opens but cannot reach the server.
+
+### Build tools
+Java 21 and the Android SDK (platform 37, build-tools 37.0.0). They are not part of the repository. The build script looks in `JAVA_HOME` / `ANDROID_HOME` first, then in `C:\Android\jdk-21` and `C:\Android\sdk`.
+
+### Build
+```
+npm run android:debug      # android/app/build/outputs/apk/debug/app-debug.apk
+npm run android:release    # android/app/build/outputs/apk/release/app-release.apk   (signed, see below)
+```
+Each command rebuilds the web bundle, copies it into `android/` and runs Gradle. On Windows the script does two things for you: it lets Java use Windows' own list of trusted certificates (an antivirus that scans HTTPS otherwise makes Gradle fail with "PKIX path building failed"), and it gives the build a temp folder of its own in `android/build/tmp` (Java could not open its local sockets in the Windows profile's Temp folder on the first build machine).
+
+### Debug or release
+- **Debug APK:** signed automatically with a throw-away debug key. It installs on any phone and is right for testing. It is larger, not optimised, and Google Play does not accept it.
+- **Release APK:** optimised and much smaller (about 1.6 MB against 8.5 MB). It must be signed with your own key. Without `android/keystore.properties` the build produces `app-release-unsigned.apk`, which phones refuse to install.
+- A phone treats the two as different publishers. To switch from one to the other, uninstall the app first (bills saved inside the app go with it).
+
+### Sign the release APK (once)
+1. Create your key from the project folder. The password is asked for in the terminal and stays on your PC:
+   ```
+   C:\Android\jdk-21\bin\keytool.exe -genkeypair -v -keystore android\snapandsplit-release.jks -alias snapandsplit -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Snap and Split"
+   ```
+2. Create the file `android/keystore.properties` with these four lines:
+   ```
+   storeFile=snapandsplit-release.jks
+   storePassword=YOUR-PASSWORD
+   keyAlias=snapandsplit
+   keyPassword=YOUR-PASSWORD
+   ```
+3. Run `npm run android:release`.
+
+Both files are git-ignored and must never be committed or shared. Keep a backup of the `.jks` file and its password: an installed app can only be updated by an APK signed with the same key.
+
+### Install on a phone
+Copy the APK to the phone (USB cable, Google Drive, or send it to yourself), open it from the Files app and allow "Install unknown apps" for that app when asked. Play Protect may offer to scan it; that is normal for an app from outside the Play Store. Then open Snap & Split, go to Settings and enter the beta code to turn on live AI.
+
+### What is verified
+The APK is built, signed (debug) and its contents checked on the build PC. The web part was tested in a desktop browser at phone sizes against a production-mode server, with a stand-in for the native layer. It has not been run on a phone or emulator: the camera hand-over, microphone permission, speech recognition, spoken replies, the share sheet, back gesture, status bar and keyboard behaviour still need a check on a real device.

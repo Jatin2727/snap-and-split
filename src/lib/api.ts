@@ -1,9 +1,20 @@
 import type { Clarification, Receipt, SplitState, ToolCallLog } from "../../shared/types.ts";
 
+// The website calls its own server ("" = same origin, access kept in an HttpOnly cookie).
+// The Android app calls the server by its HTTPS address and carries its access grant as a bearer token,
+// because cookies are not sent from an app's built-in pages to another site.
+const API = __API_BASE__;
+// Not an "ss." key on purpose: "Reset" in Settings clears those, and on the website it leaves the access cookie alone.
+const TOKEN_KEY = "snapsplit.access";
+const auth = (): Record<string, string> => {
+  if (!__NATIVE__) return {};
+  try { const t = localStorage.getItem(TOKEN_KEY); return t ? { authorization: `Bearer ${t}` } : {}; } catch { return {}; }
+};
+
 async function post<T>(url: string, body: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(API + url, { method: "POST", headers: { "content-type": "application/json", ...auth() }, body: JSON.stringify(body) });
   } catch {
     throw new Error(navigator.onLine === false
       ? "You're offline. Scanning and the assistant need an internet connection."
@@ -19,15 +30,22 @@ export interface Beta { required: boolean; granted: boolean; available: boolean 
 export interface Health { provider: string; beta?: Beta }
 
 export const api = {
-  health: () => fetch("/api/health").then((r) => r.json() as Promise<Health>).catch((): Health => ({ provider: "offline" })),
-  unlock: (code: string) => post<{ granted: boolean }>("/api/access", { code }),
-  lock: () => fetch("/api/access", { method: "DELETE" }).catch(() => null),
+  health: () => fetch(`${API}/api/health`, { headers: auth() }).then((r) => r.json() as Promise<Health>).catch((): Health => ({ provider: "offline" })),
+  unlock: async (code: string) => {
+    const out = await post<{ granted: boolean; token?: string }>("/api/access", { code });
+    if (__NATIVE__ && out.token) { try { localStorage.setItem(TOKEN_KEY, out.token); } catch { /* storage blocked */ } }
+    return out;
+  },
+  lock: async () => {
+    if (__NATIVE__) { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } return null; }
+    return fetch(`${API}/api/access`, { method: "DELETE" }).catch(() => null);
+  },
   parse: (image: string | null, mediaType = "image/jpeg") => post<{ receipt: Receipt; expanded: number; demo: boolean }>("/api/parse-receipt", { image, mediaType }),
   assistant: (state: SplitState, text: string, history: { role: string; text: string }[]) =>
     post<{ state: SplitState; reply: string; calls: ToolCallLog[]; clarification: Clarification | null; provider: string }>("/api/assistant", { state, text, history }),
   saveBill: (state: SplitState) => post<{ id: string }>("/api/bills", { state }).catch(() => null),
   insights: (question: string) => post<{ answer: string; sources: string[] }>("/api/insights", { question }),
-  usage: () => fetch("/api/usage").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  usage: () => fetch(`${API}/api/usage`, { headers: auth() }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
 };
 
 /** Downscale a photo in the browser: smaller upload, fewer image tokens, same legibility. */

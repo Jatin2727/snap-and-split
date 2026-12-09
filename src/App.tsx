@@ -1,5 +1,5 @@
 import { Bot, CheckCircle2, Home, ReceiptText, ScanLine, Users, XCircle } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SplitState } from "../shared/types.ts";
 import { api, play, type Beta } from "./lib/api.ts";
 import { db, demoBills, newState, type ChatMsg, type Profile, type SavedBill } from "./lib/store.ts";
@@ -63,6 +63,23 @@ export default function App() {
   }, []);
   useEffect(() => { db.setDraft(state ? { state, paid, chat } : null); }, [state, paid, chat]);
 
+  // Android app: the back button steps back through the screens, then sends the app to the background.
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  useEffect(() => {
+    if (!__NATIVE__) return;
+    let off = () => {};
+    void import("./lib/native.ts").then((n) => {
+      off = n.onBackButton(() => {
+        const s = screenRef.current;
+        if (s === "home" || s === "welcome") return false;
+        setScreen(s === "items" ? "scan" : "home");
+        return true;
+      });
+    });
+    return () => off();
+  }, []);
+
   const toast = useCallback((text: string, kind: "ok" | "error" = "ok") => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, text, kind }]);
@@ -71,7 +88,7 @@ export default function App() {
 
   if (!profile || screen === "welcome") {
     return (
-      <Shell>
+      <Shell bleed>
         <Welcome
           initial={profile?.name ?? ""}
           onDone={(name) => {
@@ -113,7 +130,7 @@ export default function App() {
       <Shell>
         <main key={screen} className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-32"><View /></main>
 
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
+        <div className={cx("pointer-events-none absolute inset-x-0 z-50 flex flex-col items-center gap-2 px-4", __NATIVE__ ? "top-[calc(env(safe-area-inset-top)+0.75rem)]" : "top-3")}>
           {toasts.map((t) => (
             <div key={t.id} role="status" className={cx("rise pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium text-white shadow-xl", t.kind === "error" ? "bg-rose-600" : "bg-ink")}>
               {t.kind === "error" ? <XCircle size={16} /> : <CheckCircle2 size={16} className="text-success" />}
@@ -145,10 +162,12 @@ export default function App() {
 }
 
 /** Phone-width column, centred on larger screens. */
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, bleed }: { children: React.ReactNode; bleed?: boolean }) {
   return (
     <div className={cx("mx-auto flex h-full flex-col bg-bg shadow-2xl", !location.search.includes("shot=") && "max-w-[440px]")}>
-      <div className="relative flex h-full flex-col overflow-hidden">{children}</div>
+      {/* In the Android app the page runs under the status bar, so keep the content below it.
+          `bleed` screens (the welcome gradient) fill the whole screen and add their own spacing. */}
+      <div className={cx("relative flex h-full flex-col overflow-hidden", __NATIVE__ && !bleed && "pt-[env(safe-area-inset-top)]")}>{children}</div>
     </div>
   );
 }

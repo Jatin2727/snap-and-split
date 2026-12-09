@@ -15,10 +15,22 @@
     "e2e": "node scripts/e2e.mjs",
     "ai:check": "node node_modules/tsx/dist/cli.mjs scripts/ai-check.ts",
     "ai:live": "node node_modules/tsx/dist/cli.mjs scripts/ai-live.ts",
-    "ai:voice": "node node_modules/tsx/dist/cli.mjs scripts/ai-voice.ts"
+    "ai:voice": "node node_modules/tsx/dist/cli.mjs scripts/ai-voice.ts",
+    "build:android": "node node_modules/vite/bin/vite.js build --mode android",
+    "android:sync": "node node_modules/vite/bin/vite.js build --mode android && node node_modules/@capacitor/cli/bin/capacitor sync android",
+    "android:assets": "node scripts/make-android-assets.mjs",
+    "android:debug": "node scripts/android-build.mjs debug",
+    "android:release": "node scripts/android-build.mjs release"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "lucide-react": "^1.89.0",
@@ -27,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^4.17.21",
     "@types/node": "^22.10.0",

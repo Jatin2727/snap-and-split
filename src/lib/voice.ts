@@ -33,12 +33,18 @@ export const SUPPORT_MESSAGE: Record<Exclude<VoiceSupport, "ok">, string> = {
   unsupported: "This browser can't do voice input. Use Chrome on Android or desktop, or type your instruction instead.",
 };
 
+/** True inside the Android app, where the settings to point people at are the phone's, not a browser's. */
+const inApp = () => typeof __NATIVE__ !== "undefined" && __NATIVE__;
+
 /** Plain-language message for each Web Speech error code. */
 export function voiceErrorMessage(code: string): string {
   switch (code) {
     case "not-allowed":
     case "service-not-allowed":
-      return "Microphone access is blocked. Allow the microphone for this site in your browser's site settings, then tap the mic again. You can also type instead.";
+      return inApp()
+        ? "Microphone access is blocked. Allow the microphone for Snap & Split in your phone's Settings > Apps, then tap the mic again. You can also type instead."
+        : "Microphone access is blocked. Allow the microphone for this site in your browser's site settings, then tap the mic again. You can also type instead.";
+    case "unavailable": return "Voice input isn't available on this phone (it needs a speech service such as Google's). Type instead.";
     case "audio-capture": return "No microphone was found. Check that one is connected, or type instead.";
     case "network": return "Voice recognition needs an internet connection and couldn't reach its service. Check your connection, or type instead.";
     case "no-speech": return "I didn't hear anything. Tap the mic and try again, a little closer to the phone.";
