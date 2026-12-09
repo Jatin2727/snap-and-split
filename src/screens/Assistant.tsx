@@ -169,7 +169,7 @@ export function Assistant() {
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand transition active:scale-95 disabled:opacity-40">
                 <Mic size={19} />
               </button>
-              <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Priya and I shared the pizza" aria-label="Instruction"
+              <input ref={input} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) setHeard(false); }} placeholder="e.g. Priya and I shared the pizza" aria-label="Instruction"
                 className={cx("min-w-0 flex-1 rounded-2xl border bg-bg px-4 py-3 text-sm outline-none focus:border-brand", heard ? "border-brand" : "border-slate-200")} />
               <button aria-label="Send" disabled={!text.trim() || busy} className="grad flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white disabled:opacity-40"><Send size={18} /></button>
             </form>

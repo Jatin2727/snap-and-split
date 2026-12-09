@@ -6,20 +6,33 @@ One place for every AI credit this project has spent.
 - **Section 2** is kept by hand for AI tools used while building (coding agent, image, voice, music).
 - Raw per-call rows: `logs/ai-usage.jsonl`. Prices are per 1M tokens (see PRICES in server/usage.ts); costs are estimates.
 
-_Last updated: 2026-12-09T08:48:24.052Z_
+_Last updated: 2026-12-09T08:53:47.647Z_
 
 ## 1. In-app AI calls (automatic)
 
 | Feature | Calls | Input tokens | Output tokens | Cache read | Cache write | Est. cost |
 |---|---:|---:|---:|---:|---:|---:|
 | receipt_parse | 9 | 19,758 | 4,092 | 0 | 0 | $0.0162 |
-| split_assistant | 54 | 137,503 | 2,431 | 0 | 0 | $0.0473 |
-| **Total** | **63** | **157,261** | **6,523** | **0** | **0** | **$0.0635** |
+| split_assistant | 67 | 170,582 | 2,864 | 0 | 0 | $0.0583 |
+| **Total** | **76** | **190,340** | **6,956** | **0** | **0** | **$0.0745** |
 
 ### Last 25 calls
 
 | Time (UTC) | Feature | Model | In | Out | Cost | ms | Note |
 |---|---|---|---:|---:|---:|---:|---|
+| 2026-12-09 08:53:45 | split_assistant | gemini-3.5-flash-lite | 2,500 | 46 | $0.0009 | 978 |  |
+| 2026-12-09 08:53:44 | split_assistant | gemini-3.5-flash-lite | 2,565 | 38 | $0.0009 | 741 |  |
+| 2026-12-09 08:53:44 | split_assistant | gemini-3.5-flash-lite | 2,570 | 32 | $0.0009 | 716 |  |
+| 2026-12-09 08:53:43 | split_assistant | gemini-3.5-flash-lite | 2,542 | 10 | $0.0008 | 818 |  |
+| 2026-12-09 08:53:42 | split_assistant | gemini-3.5-flash-lite | 2,516 | 31 | $0.0008 | 770 |  |
+| 2026-12-09 08:53:41 | split_assistant | gemini-3.5-flash-lite | 2,520 | 23 | $0.0008 | 693 |  |
+| 2026-12-09 08:53:41 | split_assistant | gemini-3.5-flash-lite | 2,494 | 43 | $0.0009 | 1015 |  |
+| 2026-12-09 08:53:39 | split_assistant | gemini-3.5-flash-lite | 2,422 | 26 | $0.0008 | 797 |  |
+| 2026-12-09 08:53:39 | split_assistant | gemini-3.5-flash-lite | 2,344 | 40 | $0.0008 | 1076 |  |
+| 2026-12-09 08:53:29 | split_assistant | gemini-3.5-flash-lite | 2,717 | 18 | $0.0009 | 945 |  |
+| 2026-12-09 08:53:26 | split_assistant | gemini-3.5-flash-lite | 2,677 | 10 | $0.0008 | 648 |  |
+| 2026-12-09 08:53:25 | split_assistant | gemini-3.5-flash-lite | 2,651 | 43 | $0.0009 | 712 |  |
+| 2026-12-09 08:53:23 | split_assistant | gemini-3.5-flash-lite | 2,561 | 73 | $0.0010 | 1292 |  |
 | 2026-12-09 08:48:14 | split_assistant | gemini-3.5-flash-lite | 2,717 | 27 | $0.0009 | 868 |  |
 | 2026-12-09 08:48:10 | split_assistant | gemini-3.5-flash-lite | 2,677 | 10 | $0.0008 | 711 |  |
 | 2026-12-09 08:48:08 | split_assistant | gemini-3.5-flash-lite | 2,651 | 43 | $0.0009 | 1057 |  |
@@ -32,19 +45,6 @@ _Last updated: 2026-12-09T08:48:24.052Z_
 | 2026-12-09 08:47:35 | split_assistant | gemini-3.5-flash-lite | 2,520 | 33 | $0.0008 | 852 |  |
 | 2026-12-09 08:47:34 | split_assistant | gemini-3.5-flash-lite | 2,494 | 43 | $0.0009 | 799 |  |
 | 2026-12-09 08:47:34 | split_assistant | gemini-3.5-flash-lite | 2,422 | 26 | $0.0008 | 1079 |  |
-| 2026-12-09 08:47:32 | split_assistant | gemini-3.5-flash-lite | 2,344 | 40 | $0.0008 | 908 |  |
-| 2026-12-09 08:46:45 | split_assistant | gemini-3.5-flash-lite | 2,717 | 17 | $0.0009 | 775 |  |
-| 2026-12-09 08:46:41 | split_assistant | gemini-3.5-flash-lite | 2,677 | 10 | $0.0008 | 794 |  |
-| 2026-12-09 08:46:39 | split_assistant | gemini-3.5-flash-lite | 2,651 | 43 | $0.0009 | 820 |  |
-| 2026-12-09 08:46:38 | split_assistant | gemini-3.5-flash-lite | 2,561 | 76 | $0.0010 | 1594 |  |
-| 2026-12-09 08:38:14 | split_assistant | gemini-3.5-flash-lite | 2,569 | 56 | $0.0009 | 792 |  |
-| 2026-12-09 08:38:14 | split_assistant | gemini-3.5-flash-lite | 2,555 | 33 | $0.0008 | 905 |  |
-| 2026-12-09 08:38:13 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 1015 |  |
-| 2026-12-09 08:38:12 | split_assistant | gemini-3.5-flash-lite | 2,561 | 76 | $0.0010 | 780 |  |
-| 2026-12-09 08:38:11 | receipt_parse | gemini-3.5-flash-lite | 2,190 | 472 | $0.0018 | 2286 |  |
-| 2026-12-09 08:38:07 | split_assistant | gemini-3.5-flash-lite | 2,569 | 56 | $0.0009 | 853 |  |
-| 2026-12-09 08:38:06 | split_assistant | gemini-3.5-flash-lite | 2,555 | 45 | $0.0009 | 1239 |  |
-| 2026-12-09 08:38:05 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 984 |  |
 
 ## 2. Build-time AI usage (manual)
 

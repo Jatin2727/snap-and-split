@@ -9,7 +9,7 @@
     "build": "node node_modules/vite/bin/vite.js build",
     "start": "node node_modules/tsx/dist/cli.mjs server/index.ts",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-    "test": "node node_modules/tsx/dist/cli.mjs --test tests/split.test.ts tests/gemini.test.ts",
+    "test": "node node_modules/tsx/dist/cli.mjs --test tests/split.test.ts tests/gemini.test.ts tests/voice.test.ts",
     "assets": "node scripts/make-sounds.mjs && node scripts/make-icons.mjs",
     "screenshots": "node scripts/make-screenshots.mjs",
     "e2e": "node scripts/e2e.mjs",

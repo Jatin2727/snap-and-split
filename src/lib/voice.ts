@@ -113,7 +113,18 @@ export function useVoiceInput({ onFinal }: Options) {
   }, [fail]);
 
   /** Finish speaking: the recogniser delivers what it has, then `onFinal` runs. */
-  const stop = useCallback(() => { rec.current?.stop(); }, []);
+  const stop = useCallback(() => {
+    const r = rec.current;
+    if (!r) return;
+    try { r.stop(); } catch { /* not started yet */ }
+    // Some mobile browsers occasionally never fire "end" after stop(). Finish by hand so the screen cannot stay on "Listening".
+    window.setTimeout(() => { if (rec.current !== r) return;
+      const finish = r.onend;
+      r.onend = null; r.onerror = null; // detach first so a late event cannot deliver the transcript twice
+      try { r.abort(); } catch { /* ignore */ }
+      finish?.();
+    }, 2500);
+  }, []);
   /** Throw the recording away. */
   const cancel = useCallback(() => {
     cancelled.current = true;
@@ -140,10 +151,19 @@ export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis"
 export function spokenVersion(reply: string): string {
   const first = (reply.split("\n")[0] ?? "").trim();
   if (!first || /^now:/i.test(first)) return "The updated shares are on screen.";
-  const plain = first.replace(/[₹$€£]\s?[\d,]+(\.\d+)?/g, "").replace(/\s+/g, " ").trim();
-  if (plain.length <= 150) return plain;
-  const sentence = plain.slice(0, 150).replace(/[;,.][^;,.]*$/, "");
-  return `${sentence || plain.slice(0, 120)}. The rest is on screen.`;
+  const MONEY = /[₹$€£]\s?[\d,]+(\.\d+)?|\b\d+\.\d{2}\b/;
+  const lead = first.match(/^(Done|I couldn't do this):\s*/i)?.[0] ?? "";
+  // A reply is a list of results joined by ";". A result that states an amount is not read out (and is not
+  // rewritten either: cutting the number out of a sentence would make it say something the screen does not).
+  const clauses = first.slice(lead.length).replace(/\.+$/, "").split(/;\s*/);
+  const sayable = clauses.filter((c) => !MONEY.test(c)).map((c) => c.replace(/\bi\d+\b\s*/g, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (sayable.length === 0) return "Done. The details are on screen.";
+  let plain = `${lead}${sayable.join("; ")}`;
+  if (!/[.?!]$/.test(plain)) plain += ".";
+  if (sayable.length < clauses.length) plain += " The amounts are on screen.";
+  if (plain.length <= 170) return plain;
+  const cut = plain.slice(0, 150).replace(/[;,.][^;,.]*$/, "");
+  return `${cut || plain.slice(0, 120)}. The rest is on screen.`;
 }
 
 export function speak(text: string): void {

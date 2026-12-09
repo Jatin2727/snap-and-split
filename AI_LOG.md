@@ -101,3 +101,22 @@ Token and credit numbers live in `CREDITS_LOG.md`.
 - **What went wrong:** my first draft dropped the always-visible "See the settlement" link; restored before testing. A long transcript was cut off in the one-line input, so the full text is now shown above it. One check in my own test script had a wrong expected count.
 - **Tested:** (1) UI in headless Edge at 375×812 with a *simulated* microphone and the real server + Gemini: 25 checks covering every state, cancel, stop, review-before-send, double submit, mute, five error types, unsupported browser, nav overlap and overflow. (2) `npm run ai:voice`: the six commands plus mis-hearings ("pria had the peetza"), vague speech and a noise word, sent to live Gemini as lower-case unpunctuated text: 11 of 11 pass.
 - **Not tested:** a real microphone, real speech recognition accuracy, Android Chrome on a phone, and audible playback. Headless browsers have no speech service, so these need a person with a device.
+
+## 16. Voice assistant readiness audit (final verification status)
+- **Tool:** Claude Code (Fable 5.2). **Prompt summary:** "Audit the voice assistant from commit 8663c76 for real-world readiness; separate simulated tests from device tests; commit only if code changes are needed."
+- **Defects found by the audit and fixed:**
+  1. Spoken replies that contained an amount were read with the number cut out, leaving nonsense ("Done: Tip is now .") and internal ids ("i3"). Results that state an amount are now skipped whole and announced as "on screen"; ids and quote marks are not read.
+  2. My fix for (1) added a full stop after spoken questions ("…add them?."). Caught by the new unit test, corrected.
+  3. If a phone browser never fires "end" after Stop, the screen would have stayed on "Listening". A 2.5 s fallback now finishes the recording.
+  4. Clearing the text box after speaking left the "Heard you" hint on screen.
+- **Verified by automated or simulated tests** (headless Edge with a fake `SpeechRecognition` and `speechSynthesis`; the server and Gemini were real):
+  - States idle, listening, heard, processing, response, error; Stop, Cancel, mute/unmute.
+  - Transcript is reviewed before sending: neither partial nor final speech is sent without a tap on send.
+  - Spoken text reaches the real Gemini function-calling flow (`npm run ai:voice`, 11 of 11, including mis-hearings).
+  - Double submit and double mic tap do one thing.
+  - Five error codes, an empty transcript and an unsupported browser each show a specific message with typing available.
+  - Layout at 360, 375, 390, 412 and 430 px in five states each: no horizontal overflow, nothing off-screen, input area clear of the bottom nav, tap targets at least 40 px.
+  - No regressions: 23 unit tests, 24 demo-mode end-to-end checks, typed instructions.
+- **Verified by reading the code, not by running it:** the insecure-page branch (`isSecureContext` false shows the HTTPS message) and the 2.5 s Stop fallback.
+- **NOT verified, needs a physical device and a person:** a real microphone; the browser's permission prompt and its denial; real recognition accuracy and background noise; Android Chrome on a phone; the HTTPS requirement on a phone; audible speech output and whether a phone browser allows speech after the network reply; iOS Safari.
+- **Known limitations:** in demo mode a long unpunctuated sentence with several instructions gets "Who do you mean?" (Gemini handles it). Speech-to-text is done by the browser vendor's service, so audio leaves the device. Firefox has no speech recognition, so it shows the typing fallback.

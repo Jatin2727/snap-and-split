@@ -75,7 +75,7 @@ for you to check; nothing is sent until you press send. The speaker button in th
 | `npm start` | back end + built app + landing page on :8787 |
 | `npm run dev` | API and front end with hot reload |
 | `npm run build` | build the front end into `dist/` |
-| `npm test` | 21 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
+| `npm test` | 23 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
 | `npm run ai:live` | live end-to-end test on a receipt image with known numbers, then the assistant; needs a key, under 1 cent |
 | `npm run ai:voice` | live check of the voice commands (sent as raw speech-to-text) against the real AI |
 | `npm run ai:check -- test-receipts` | live check on your own receipt photos; needs a key |
