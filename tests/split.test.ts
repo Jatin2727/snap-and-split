@@ -133,3 +133,16 @@ test("KB leaves readable names and brands alone (real receipt: 'Coca-Cola' becam
   assert.match(normalizeItems([row("ORG BNNA 1KG")]).items[0].name, /Organic bananas/i);
   assert.match(normalizeItems([row("CHKN BRST BNLS 500G")]).items[0].name, /Chicken breast/i);
 });
+
+test("voice-style commands in demo mode: remove from, show what everyone owes", () => {
+  const s = base();
+  const removed = say(s, "Remove Arjun from the snacks");
+  assert.deepEqual(removed.calls.map((c) => [c.name, c.ok]), [["exclude_participant", true]]);
+  assert.ok(!("p3" in removed.state.assignments.i6));
+  for (const q of ["Show me how much each person owes", "How much does everyone owe?", "show the split"]) {
+    const shown = say(s, q);
+    assert.deepEqual(shown.calls.map((c) => c.name), ["calculate_split"], q);
+    assert.deepEqual(shown.state, s, "asking for totals changes nothing");
+  }
+  assert.ok(say(s, "Remove Meera from the drinks").clarification, "Meera is not on this bill -> ask");
+});

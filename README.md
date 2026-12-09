@@ -62,14 +62,22 @@ With no key the app runs in **demo mode**: a sample receipt and a rule-based ass
    split assistant on four instructions, and prints the tokens and cost, which are also added to `CREDITS_LOG.md`.
    Optional: next to `bill.jpg` add `bill.expected.json` like `{"total": 688.95, "items": 4}` to check against the paper receipt.
 
+## Voice assistant
+On the Assistant screen, tap the microphone, say who had what, then tap **Stop**. What was heard is put in the text box
+for you to check; nothing is sent until you press send. The speaker button in the header turns spoken replies on or off.
+- Works in Chrome on Android and desktop (Web Speech API). Other browsers show a message and typing still works.
+- The microphone only works on a secure page: `http://localhost` on your computer, or **HTTPS** on a phone.
+- Speech is turned into text by the browser's own speech service. No API key is used in the browser.
+
 ## Commands
 | Command | What it does |
 |---|---|
 | `npm start` | back end + built app + landing page on :8787 |
 | `npm run dev` | API and front end with hot reload |
 | `npm run build` | build the front end into `dist/` |
-| `npm test` | 19 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
+| `npm test` | 21 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
 | `npm run ai:live` | live end-to-end test on a receipt image with known numbers, then the assistant; needs a key, under 1 cent |
+| `npm run ai:voice` | live check of the voice commands (sent as raw speech-to-text) against the real AI |
 | `npm run ai:check -- test-receipts` | live check on your own receipt photos; needs a key |
 | `npm run e2e` | starts a server on :8799 and runs 24 end-to-end checks (demo mode, no AI spend) |
 | `npm run typecheck` | TypeScript check |

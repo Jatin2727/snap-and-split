@@ -1,32 +1,45 @@
-import { ArrowRight, Bot, Check, Mic, MicOff, Send, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Bot, Check, Mic, Send, Square, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.ts";
 import type { ChatMsg } from "../lib/store.ts";
+import { canSpeak, speak, spokenVersion, stopSpeaking, useVoiceInput } from "../lib/voice.ts";
 import { Button, Empty, Header, cx, useApp } from "../ui.tsx";
 
-interface Recognition { lang: string; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null }
-const SR = (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition });
-const Speech = SR.SpeechRecognition ?? SR.webkitSpeechRecognition;
-
 const EXAMPLES = ["Priya and I shared the pizza", "Arjun skipped dessert", "I paid the entire bill", "Split the tax equally"];
+const MUTE_KEY = "ss.voiceMuted";
+
+/** What the voice assistant is doing right now; shown as one status line and exposed for tests. */
+type Phase = "idle" | "listening" | "heard" | "processing" | "response" | "error";
 
 export function Assistant() {
   const app = useApp();
   const state = app.state;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [listening, setListening] = useState(false);
-  const rec = useRef<Recognition | null>(null);
+  const [heard, setHeard] = useState(false);      // the input holds a voice transcript waiting for the user to check and send
+  const [responded, setResponded] = useState(false);
+  const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === "1");
+  const sending = useRef(false);                   // synchronous lock: a double tap or Enter+tap can never submit twice
+  const input = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [app.chat.length, busy]);
-  useEffect(() => () => rec.current?.stop(), []);
+
+  const voice = useVoiceInput({
+    // The finished transcript is put in the box for the user to check. It is never sent automatically.
+    onFinal: (t) => { setText(t); setHeard(true); setResponded(false); input.current?.focus(); },
+  });
+  const listening = voice.status === "listening";
+
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [app.chat.length, busy, listening]);
+  useEffect(() => () => stopSpeaking(), []);
 
   if (!state) return <Empty icon={<Bot size={24} />} title="The assistant needs a bill" text="Scan a receipt, then tell me who had what in plain words." action={<Button onClick={() => app.go("scan")}>Scan a receipt</Button>} />;
 
-  const send = async (raw: string) => {
+  const send = async (raw: string, viaVoice = false) => {
     const msg = raw.trim();
-    if (!msg || busy) return;
-    setText("");
+    if (!msg || sending.current || listening) return;
+    sending.current = true;
+    stopSpeaking();
+    setText(""); setHeard(false); setResponded(false);
     const history = app.chat.map((m) => ({ role: m.role, text: m.text }));
     const next: ChatMsg[] = [...app.chat, { role: "user", text: msg }];
     app.setChat(next);
@@ -36,32 +49,49 @@ export function Assistant() {
       app.setState(out.state);
       app.setChat([...next, { role: "assistant", text: out.reply, calls: out.calls, clarification: out.clarification }]);
       if (out.calls.some((c) => c.ok && c.name !== "ask_clarification" && c.name !== "calculate_split")) app.sound("tap");
+      setResponded(true);
+      // Spoken replies only answer spoken instructions, and only when not muted.
+      if (viaVoice && !muted) speak(spokenVersion(out.reply));
     } catch (e) {
       app.setChat([...next, { role: "assistant", text: `Sorry, that didn't go through: ${(e as Error).message}` }]);
       app.toast("Assistant error", "error");
-    } finally { setBusy(false); }
+    } finally { setBusy(false); sending.current = false; }
   };
 
-  const mic = () => {
-    if (!Speech) return app.toast("Voice input isn't supported in this browser. Type instead.", "error");
-    if (listening) return rec.current?.stop();
-    const r = new Speech();
-    r.lang = navigator.language || "en-IN";
-    r.interimResults = true;
-    r.onresult = (e) => setText(Array.from(e.results).map((x) => x[0].transcript).join(" "));
-    r.onend = () => setListening(false);
-    r.onerror = () => { setListening(false); app.toast("Couldn't hear that. Check microphone permission.", "error"); };
-    rec.current = r;
-    setListening(true);
-    r.start();
+  const startVoice = () => { stopSpeaking(); setHeard(false); setResponded(false); setText(""); voice.start(); };
+  const toggleMute = () => {
+    const m = !muted;
+    setMuted(m);
+    localStorage.setItem(MUTE_KEY, m ? "1" : "0");
+    if (m) stopSpeaking();
+    app.toast(m ? "Spoken replies off" : "Spoken replies on");
   };
 
   const last = app.chat[app.chat.length - 1];
+  const phase: Phase = voice.status === "error" ? "error" : listening ? "listening" : busy ? "processing" : heard ? "heard" : responded ? "response" : "idle";
+  const STATUS: Record<Phase, string> = {
+    idle: "",
+    listening: "Listening…",
+    heard: "Heard you. Check the text, then send.",
+    processing: "Working on it…",
+    response: last?.clarification ? "I need one answer from you." : "Done. Reply is above.",
+    error: "",
+  };
 
   return (
-    <div className="flex h-full flex-col">
-      <Header title="Split assistant" subtitle="Say who had what, in your own words."
-        right={<span className={cx("mt-1 rounded-full px-2.5 py-1 text-[11px] font-semibold", app.provider === "demo" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800")}>{app.provider === "demo" ? "Demo rules" : `AI: ${app.provider}`}</span>} />
+    <div className="flex h-full flex-col" data-voice-phase={phase}>
+      <Header title="Split assistant" subtitle="Say or type who had what."
+        right={
+          <div className="mt-1 flex items-center gap-1.5">
+            {canSpeak() && (
+              <button type="button" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? "Turn spoken replies on" : "Turn spoken replies off"}
+                className={cx("flex h-8 w-8 items-center justify-center rounded-full transition", muted ? "bg-slate-100 text-slate-400" : "bg-brand-soft text-brand")}>
+                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+            )}
+            <span className={cx("rounded-full px-2.5 py-1 text-[11px] font-semibold", app.provider === "demo" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800")}>{app.provider === "demo" ? "Demo rules" : `AI: ${app.provider}`}</span>
+          </div>
+        } />
 
       <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-5 pb-4">
         {app.chat.length === 0 && (
@@ -77,7 +107,7 @@ export function Assistant() {
         {app.chat.map((m, i) => (
           <div key={i} className={cx("rise flex", m.role === "user" ? "justify-end" : "justify-start")}>
             <div className={cx("max-w-[86%] rounded-3xl px-4 py-2.5 text-sm leading-relaxed", m.role === "user" ? "grad rounded-br-lg text-white" : "rounded-bl-lg bg-white shadow-card")}>
-              <p className="whitespace-pre-wrap">{m.text}</p>
+              <p className="whitespace-pre-wrap break-words">{m.text}</p>
               {m.calls && m.calls.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {m.calls.map((c, k) => (
@@ -100,18 +130,51 @@ export function Assistant() {
       </div>
 
       <div className="border-t border-slate-200/70 bg-white px-4 pb-3 pt-3">
-        {app.chat.length > 0 && !busy && (
-          <button onClick={() => app.go("settle")} className="mb-2 flex w-full items-center justify-center gap-1 text-xs font-semibold text-brand">Done? See the settlement <ArrowRight size={13} /></button>
+        {voice.status === "error" && (
+          <div role="alert" className="mb-2.5 flex items-start gap-2.5 rounded-2xl bg-rose-50 px-3.5 py-3 text-[13px] leading-snug text-rose-800">
+            <AlertCircle size={17} className="mt-0.5 shrink-0" />
+            <p className="min-w-0 flex-1">{voice.error}</p>
+            <button type="button" onClick={voice.dismissError} aria-label="Dismiss" className="-mr-1 -mt-0.5 shrink-0 rounded-full p-1 text-rose-500 hover:bg-rose-100"><X size={15} /></button>
+          </div>
         )}
-        <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-          <button type="button" aria-label={listening ? "Stop listening" : "Speak"} aria-pressed={listening} onClick={mic}
-            className={cx("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition", listening ? "animate-pulse bg-rose-500 text-white" : "bg-brand-soft text-brand")}>
-            {listening ? <MicOff size={19} /> : <Mic size={19} />}
-          </button>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={listening ? "Listening…" : "e.g. Priya and I shared the pizza"} aria-label="Instruction"
-            className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-bg px-4 py-3 text-sm outline-none focus:border-brand" />
-          <button aria-label="Send" disabled={!text.trim() || busy} className="grad flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white disabled:opacity-40"><Send size={18} /></button>
-        </form>
+
+        {listening ? (
+          <div className="rounded-3xl bg-brand-soft p-3.5" aria-label="Voice input">
+            <div className="flex items-center gap-3">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" aria-hidden>
+                <span className="listening-ring absolute inset-0 rounded-full bg-brand/30" />
+                <span className="grad relative flex h-11 w-11 items-center justify-center rounded-full text-white"><Mic size={19} /></span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-brand" role="status">Listening…</p>
+                <p className={cx("break-words text-sm leading-snug", voice.interim ? "text-ink" : "text-muted")} aria-live="polite">{voice.interim || "Say who had what, then tap Stop."}</p>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button type="button" variant="ghost" onClick={voice.cancel} className="!py-2.5"><X size={16} /> Cancel</Button>
+              <Button type="button" onClick={voice.stop} className="!py-2.5"><Square size={14} fill="currentColor" /> Stop</Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {phase === "heard" && text.length > 28 && (
+              <p className="mb-2 break-words rounded-2xl bg-brand-soft px-3.5 py-2.5 text-sm leading-snug text-ink" aria-label="What I heard">“{text}”</p>
+            )}
+            {STATUS[phase] && <p role="status" className={cx("mb-2 text-center text-xs font-semibold", phase === "heard" ? "text-brand" : "text-muted")}>{STATUS[phase]}</p>}
+            {app.chat.length > 0 && !busy && (
+              <button onClick={() => app.go("settle")} className="mb-2 flex w-full items-center justify-center gap-1 text-xs font-semibold text-brand">Done? See the settlement <ArrowRight size={13} /></button>
+            )}
+            <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void send(text, heard); }}>
+              <button type="button" aria-label="Speak your instruction" onClick={startVoice} disabled={busy}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand transition active:scale-95 disabled:opacity-40">
+                <Mic size={19} />
+              </button>
+              <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Priya and I shared the pizza" aria-label="Instruction"
+                className={cx("min-w-0 flex-1 rounded-2xl border bg-bg px-4 py-3 text-sm outline-none focus:border-brand", heard ? "border-brand" : "border-slate-200")} />
+              <button aria-label="Send" disabled={!text.trim() || busy} className="grad flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white disabled:opacity-40"><Send size={18} /></button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

@@ -56,7 +56,7 @@ function findPeople(state: SplitState, phrase: string): { names: string[]; every
 }
 
 function clauses(text: string): string[] {
-  const VERB = /\b(shared|share|split|divide|had|have|ate|got|took|ordered|bought|drank|skipped|skip|paid|pay|didn.?t|did not|tip|add|is)\b/i;
+  const VERB = /\b(shared|share|split|divide|had|have|ate|got|took|ordered|bought|drank|skipped|skip|paid|pay|didn.?t|did not|tip|add|is|remove|take|drop|exclude|show|tell|owe|owes)\b/i;
   const out: string[] = [];
   for (const sentence of text.split(/[.;!\n]|\bbut\b|\band then\b/i)) {
     let carry = "";
@@ -80,6 +80,18 @@ function planClause(state: SplitState, raw: string): FnCall[] {
   }
   if ((m = c.match(/(?:split|divide|share) (?:the )?(?:tax|tip|extras|fees).*?(proportionally|proportional|equally|evenly)/))) {
     return [{ name: "set_extras_mode", args: { mode: m[1].startsWith("prop") ? "proportional" : "equal" } }];
+  }
+  // "Show me how much each person owes" / "what does everyone owe": read the totals, change nothing.
+  if (/\b(how much|what) (does|do|did|is|are)?.*\b(owe|owes|pay|share|shares)\b|^(show|tell|give)( me)? .*\b(owes?|split|shares?|totals?|breakdown)\b|^(calculate|show)( the)? split$/.test(c)) {
+    return [{ name: "calculate_split", args: {} }];
+  }
+  // "Remove Meera from the drinks" / "take Arjun off the dessert"
+  if ((m = c.match(/^(?:remove|take|drop|exclude) (.*?) (?:from|off|out of) (.*)$/))) {
+    const who = findPeople(state, m[1]);
+    if ("ask" in who) return who.ask;
+    const it = findItems(state, m[2]);
+    if ("ask" in it) return it.ask;
+    return [{ name: "exclude_participant", args: { item_ids: it.ids, participants: who.everyone ? state.people.map((p) => p.name) : who.names } }];
   }
   if ((m = c.match(/^(.*?) paid\b/))) {
     const who = findPeople(state, m[1]);
