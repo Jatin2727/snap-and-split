@@ -16,7 +16,7 @@ Object.assign(process.env, {
 });
 
 const { app } = await import("../server/index.ts");
-const { resetLimits } = await import("../server/security.ts");
+const { resetLimits, clientIp } = await import("../server/security.ts");
 const { demoReceipt } = await import("../server/parse.ts");
 
 // Stub only calls to Google; requests to our own server pass through.
@@ -135,6 +135,27 @@ test("the API as a whole is rate limited per visitor", async () => {
   for (let i = 0; i < 3; i++) assert.equal((await call("POST", "/api/parse-receipt", { image: null })).status, 200);
   assert.equal((await call("POST", "/api/parse-receipt", { image: null })).status, 429);
   assert.equal((await call("GET", "/api/health")).status, 200, "the health check is never limited");
+});
+
+test("forged address headers cannot dodge a limit", async () => {
+  setEnv({ API_RATE_PER_MIN: "3" });
+  const spoof = (i: number) => ({ "x-forwarded-for": `10.0.0.${i}`, "cf-connecting-ip": `10.1.0.${i}`, "true-client-ip": `10.2.0.${i}`, "x-real-ip": `10.3.0.${i}`, forwarded: `for=10.4.0.${i}` });
+  for (let i = 0; i < 3; i++) assert.equal((await call("POST", "/api/parse-receipt", { image: null }, spoof(i))).status, 200);
+  assert.equal((await call("POST", "/api/parse-receipt", { image: null }, spoof(9))).status, 429, "a new fake address each time is still the same visitor");
+  // Wrong-code lockout is keyed the same way.
+  resetLimits(); setEnv({ API_RATE_PER_MIN: "" });
+  for (let i = 0; i < 5; i++) assert.equal((await call("POST", "/api/access", { code: `guess-number-${i}` }, spoof(i))).status, 401);
+  assert.equal((await call("POST", "/api/access", { code: CODE }, spoof(77))).status, 429);
+  // On Render the edge header is used, but only when it is a real IP address.
+  const req = (cf: string) => ({ headers: { "cf-connecting-ip": cf }, ip: "172.16.0.9", socket: {} }) as any;
+  assert.equal(clientIp(req("203.0.113.7")), "172.16.0.9", "ignored when not on Render");
+  setEnv({ RENDER: "true" });
+  try {
+    assert.equal(clientIp(req("203.0.113.7")), "203.0.113.7");
+    assert.equal(clientIp(req("2001:db8::1")), "2001:db8::1");
+    assert.equal(clientIp(req("not-an-ip; DROP")), "172.16.0.9");
+    assert.equal(clientIp(req("")), "172.16.0.9");
+  } finally { setEnv({ RENDER: "" }); }
 });
 
 test("shared bills, notes and usage are closed to guests", async () => {

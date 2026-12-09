@@ -3,6 +3,7 @@
 // No secret (API key, access code, cookie) is ever logged or sent to the browser.
 
 import crypto from "node:crypto";
+import net from "node:net";
 import type { NextFunction, Request, Response } from "express";
 
 export class HttpError extends Error {
@@ -24,11 +25,27 @@ export const gateActive = () => isProduction() || betaCode() !== "";
 
 /* ----------------------------- visitor address ----------------------------- */
 
-/** Render puts its services behind Cloudflare, which sets CF-Connecting-IP itself; elsewhere use Express's view. */
+/**
+ * The visitor's address, used only as a rate-limit key.
+ * - Not on Render: the socket address (or Express's view when TRUST_PROXY_HOPS is set). Forwarded headers
+ *   sent by the visitor are ignored, so they cannot be used to dodge a limit.
+ * - On Render: the service is reached only through Render's Cloudflare edge, which writes CF-Connecting-IP.
+ *   That is reported by Render users, not something this project could test before deploying, so the first
+ *   request logs which source was used (never the address itself) for you to confirm in Render's logs.
+ * The value must be a real IP address; anything else falls back to Express's view. A visitor who could fake
+ * this would still be held by the per-device limit, the daily cap and the global wrong-code limit.
+ */
 export function clientIp(req: Request): string {
   const cf = process.env.RENDER ? req.headers["cf-connecting-ip"] : undefined;
-  return (typeof cf === "string" && cf) || req.ip || req.socket.remoteAddress || "unknown";
+  const fromEdge = typeof cf === "string" && net.isIP(cf.trim()) ? cf.trim() : "";
+  if (process.env.RENDER && !reported) {
+    reported = true;
+    const hops = String(req.headers["x-forwarded-for"] ?? "").split(",").filter((x) => x.trim()).length;
+    console.log(`[ip] visitor address source: ${fromEdge ? "cf-connecting-ip" : "express req.ip (cf-connecting-ip missing)"}; x-forwarded-for entries: ${hops}`);
+  }
+  return fromEdge || req.ip || req.socket.remoteAddress || "unknown";
 }
+let reported = false;
 
 /* ----------------------------- counters ----------------------------- */
 
@@ -162,7 +179,7 @@ export function shield(req: Request, res: Response, next: NextFunction): void {
     if (req.path !== "/api/health") take(`api:${clientIp(req)}`, num("API_RATE_PER_MIN", 120), 60_000, "Too many requests. Slow down and try again in a minute.");
     const origin = req.headers.origin;
     if (origin && req.method !== "GET" && req.method !== "HEAD") {
-      const allowed = [req.headers.host, req.headers["x-forwarded-host"], process.env.RENDER_EXTERNAL_HOSTNAME].filter(Boolean);
+      const allowed = [req.headers.host, process.env.RENDER ? req.headers["x-forwarded-host"] : undefined, process.env.RENDER_EXTERNAL_HOSTNAME].filter(Boolean);
       let host = "";
       try { host = new URL(origin).host; } catch { /* malformed origin */ }
       if (!allowed.includes(host)) throw new HttpError(403, "This request came from another site and was blocked.");

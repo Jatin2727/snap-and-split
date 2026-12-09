@@ -74,3 +74,8 @@
 {"ts":"2026-12-09T08:53:44.034Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2570,"output":32,"cacheWrite":0,"cacheRead":0,"costUsd":0.000851,"ms":716}
 {"ts":"2026-12-09T08:53:44.781Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2565,"output":38,"cacheWrite":0,"cacheRead":0,"costUsd":0.000865,"ms":741}
 {"ts":"2026-12-09T08:53:45.765Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2500,"output":46,"cacheWrite":0,"cacheRead":0,"costUsd":0.000865,"ms":978}
+{"ts":"2026-12-09T10:35:14.939Z","feature":"receipt_parse","model":"gemini-3.5-flash-lite","input":2190,"output":491,"cacheWrite":0,"cacheRead":0,"costUsd":0.001885,"ms":7315}
+{"ts":"2026-12-09T10:35:16.080Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2561,"output":76,"cacheWrite":0,"cacheRead":0,"costUsd":0.000958,"ms":1096}
+{"ts":"2026-12-09T10:35:17.176Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2555,"output":43,"cacheWrite":0,"cacheRead":0,"costUsd":0.000874,"ms":1086}
+{"ts":"2026-12-09T10:35:18.701Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2555,"output":45,"cacheWrite":0,"cacheRead":0,"costUsd":0.000879,"ms":1517}
+{"ts":"2026-12-09T10:35:19.786Z","feature":"split_assistant","model":"gemini-3.5-flash-lite","input":2569,"output":56,"cacheWrite":0,"cacheRead":0,"costUsd":0.000911,"ms":1048}
