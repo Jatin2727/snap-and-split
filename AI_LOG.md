@@ -1,0 +1,55 @@
+# AI process log — Snap & Split
+
+Short, honest notes per task: tool and why, prompt summary, what went wrong and how it was caught, what was fixed.
+Token and credit numbers live in `CREDITS_LOG.md`.
+
+## 1. Planning the build
+- **Tool:** Claude Code (desktop app), Opus 5.5 then Fable 5.2. Picked because one agent can read the brief, write code, run tests and drive a browser.
+- **Prompts:** (1) "Analyse the brief PDF and summarise what to build for students/roommates." (2) "Make it 4–4.5 hours." (3) A long product spec: Snap & Split name, indigo palette, 8 screens, defined functions, Hindi + Marathi listing, token-saving rules.
+- **What went wrong:** The first plan used a different brand ("Crumbs", tomato red, Spanish listing) and a multi-step assistant loop. The spec arrived mid-build and changed the brand, the stack (Tailwind, Lucide) and asked for one AI call per instruction.
+- **Fix:** Kept the already-tested split engine and tool executor; rebranded; rewrote the assistant as a single call that only *chooses* functions while code executes them and writes the reply.
+
+## 2. Split engine and defined functions
+- **Tool:** Claude Code. **Prompt summary:** integer minor units, largest-remainder rounding, proportional tax/tip/discount, executor that never throws and returns messages the model can act on.
+- **AI mistakes found (by the test suite):**
+  - A shell one-liner used to patch a regex dropped its backslashes, turning `\s` into `s`; the text normaliser then deleted every letter "s". Two tests failed right after. Fixed by hand with a proper edit. The same slip happened once more in the reply formatter (`/\.+$/` became `/.+$/`, which would have blanked every reply); caught by reading the grep output before restarting the server.
+  - One commit (`3bfacf3`) went in while those two tests were failing, because the commit was chained after a `grep` that succeeded. Fixed in the next commit; tests are now run on their own line before committing.
+  - Fuzzy matching matched "sushi" to "Haldiram's namkeen": the apostrophe left a stray token "s" that counted as an abbreviation. Fixed: apostrophes are removed, abbreviations must be ≥ 2 letters and at least 40% of the word.
+  - KB expansion produced "Dish soap soap" (DSH → "dish soap" plus SOAP). Fixed the KB entry.
+- **Result:** 8 tests pass: no lost cents, totals equal the printed total, the brief's example sentence, ambiguous input asks first.
+
+## 3. Receipt reading (vision)
+- **Tool:** Gemini (`gemini-2.5-flash`, REST) or Claude (`claude-opus-5-5`, official SDK), chosen by whichever key is in `.env`. Gemini is the default per the spec; Claude is supported because the SDK code was already written.
+- **Prompt summary:** "One entry per printed row, copy numbers exactly, never balance the arithmetic yourself, negative totals for discount rows, lower the confidence when unsure, say when it is not a receipt." Output is forced through a `submit_receipt` function and validated with zod.
+- **Not yet verified:** no API key was available during the build, so **neither provider has been called on a real receipt photo**. Demo mode returns a sample receipt. This is the first thing to test once a key is added.
+- **Safety nets built in:** low-confidence rows are highlighted; the app compares items + tax + tip against the printed total and shows the difference; every field is editable.
+
+## 4. AI split assistant
+- **Tool:** same provider, function calling. 15 defined functions (`assign_item`, `split_item_equally`, `update_item_share`, `exclude_participant`, `set_payer`, `calculate_split`, `ask_clarification`, …).
+- **Prompt summary:** explains how people talk about bills (exceptions only, "I" = the user, category words), and when to call `ask_clarification` instead of guessing, with the reason (a wrong split costs someone money).
+- **What went wrong:** first replies read like logs ("replace ok — …") with doubled punctuation. Seen in the browser test; reworded the function results.
+- **Demo fallback:** a rule-based parser produces the same function calls with no key. It is labelled "Demo rules" in the UI and handles the brief's examples; it is not a substitute for the LLM on free-form speech.
+
+## 5. Retrieval (RAG)
+- **What it is:** (a) a 197-entry receipt-abbreviation knowledge base used to expand names the model left as printed; (b) BM25 search over saved bills and group notes, feeding the assistant and the "Ask about your spending" box, with totals computed in code.
+- **Honest limit:** lexical search, no embeddings. Enough for a few hundred bills.
+
+## 6. Front end
+- **Tool:** Claude Code + Tailwind v4 + Lucide. Tested in the built-in browser at 375×812.
+- **What went wrong:**
+  - `npm run` scripts failed: the `&` in the folder name `Snap & Split` breaks npm's `.bin` shims on Windows. Scripts now call the entry files with `node` directly.
+  - Screens kept the previous screen's scroll position. Fixed by remounting the scroll container per screen.
+  - The assistant screen had double bottom padding.
+
+## 7. Brand kit, screenshots, sounds
+- **Tools:** no image or audio generator used. Logo/icon are SVG written in code and rasterised with sharp; sounds are synthesised WAVs (`scripts/make-sounds.mjs`). Chosen to spend zero credits and keep assets reproducible.
+- **Screenshots:** real app captured with headless Edge (`scripts/make-screenshots.mjs`).
+- **What went wrong:** first captures were cropped (headless window is wider than 390 px) and then half-faded (entrance animation frozen mid-way). Found by opening the PNGs. Fixed with a wider capture and a no-motion screenshot mode.
+- **Limit:** the sounds were generated but not listened to by a person yet.
+
+## 8. Store listing and landing page
+- **Tool:** Claude Code. English written first, then Hindi and Marathi.
+- **Limit:** translations are AI-written and unreviewed by a native speaker.
+
+## 9. Promo video
+- **Not rendered.** No ffmpeg or video tool on the machine. Delivered a timed storyboard, voiceover script, voice and music briefs and an `.srt` caption file in `docs/`.

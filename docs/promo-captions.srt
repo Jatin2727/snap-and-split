@@ -1,0 +1,19 @@
+1
+00:00:00,000 --> 00:00:03,000
+Splitting bills is painful
+
+2
+00:00:03,000 --> 00:00:08,000
+Snap the receipt
+
+3
+00:00:08,000 --> 00:00:14,000
+Just say who had what
+
+4
+00:00:14,000 --> 00:00:19,000
+Exact to the last paisa
+
+5
+00:00:19,000 --> 00:00:24,000
+Scan it. Split it. Settle it.

@@ -25,3 +25,5 @@ input, button { font: inherit; }
 @keyframes scanline { 0% { top: 4%; } 50% { top: 92%; } 100% { top: 4%; } }
 .scanline { position: absolute; left: 6%; right: 6%; height: 3px; border-radius: 3px; background: #8b5cf6; box-shadow: 0 0 18px 4px rgb(139 92 246 / 0.7); animation: scanline 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .rise, .scanline { animation: none; } }
+/* Screenshot mode (/app/?shot=...): no motion, so captures are never mid-animation. */
+.shot *, .shot *::before, .shot *::after { animation: none !important; transition: none !important; }

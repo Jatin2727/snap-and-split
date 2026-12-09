@@ -66,7 +66,7 @@ export function Items() {
           <span>The AI wasn't sure about <b>{unsure} highlighted {unsure === 1 ? "row" : "rows"}</b>. Please confirm them against the receipt.</span>
         </div>
       )}
-      {r.notes.length > 0 && <p className="mx-6 mt-2 text-xs text-muted">Reader notes: {r.notes.join(" · ")}</p>}
+      {r.source === "ai" && r.notes.length > 0 && <p className="mx-6 mt-2 text-xs text-muted">Reader notes: {r.notes.join(" · ")}</p>}
 
       <Card className="mx-5 mt-3 !p-2">
         {r.items.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">No items yet. Add the first one below.</p>}

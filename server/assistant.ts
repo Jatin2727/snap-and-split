@@ -107,7 +107,7 @@ export async function assistantTurn(req: AssistantRequest): Promise<AssistantRes
     const failed = calls.filter((c) => !c.ok);
     const changed = calls.filter((c) => c.ok && c.name !== "calculate_split");
     const parts: string[] = [];
-    if (changed.length) parts.push(`Done: ${changed.map((c) => c.result).join("; ")}.`);
+    if (changed.length) parts.push(`Done: ${changed.map((c) => c.result.replace(/\.+$/, "")).join("; ")}.`);
     if (failed.length) parts.push(`I couldn't do this: ${failed.map((c) => c.result).join(" ")}`);
     const totals = totalsLine(state);
     if (totals) parts.push(`Now: ${totals}`);

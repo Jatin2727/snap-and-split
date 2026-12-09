@@ -2,7 +2,7 @@ import { Bot, CheckCircle2, Home, ReceiptText, ScanLine, Users, XCircle } from "
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SplitState } from "../shared/types.ts";
 import { api, play } from "./lib/api.ts";
-import { db, demoBills, type ChatMsg, type Profile, type SavedBill } from "./lib/store.ts";
+import { db, demoBills, newState, type ChatMsg, type Profile, type SavedBill } from "./lib/store.ts";
 import { Assign } from "./screens/Assign.tsx";
 import { Assistant } from "./screens/Assistant.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
@@ -35,6 +35,30 @@ export default function App() {
   const [provider, setProvider] = useState("…");
 
   useEffect(() => { void api.health().then((h) => setProvider(h.provider)); }, []);
+
+  // Dev helper for store screenshots: /app/?shot=home|items|assign|assistant|settle seeds a sample split
+  // through the real API and opens that screen. Nothing here runs in normal use.
+  useEffect(() => {
+    const shot = new URLSearchParams(location.search).get("shot") as Screen | null;
+    if (!shot) return;
+    void (async () => {
+      const me: Profile = { name: "Jatin", payId: "", sounds: false };
+      db.setProfile(me); setProfileS(me);
+      db.setFriends(["Priya", "Arjun"]); setFriendsS(["Priya", "Arjun"]);
+      const demo = demoBills(me.name); db.setBills(demo); setBillsS(demo);
+      let s = newState((await api.parse(null)).receipt, me, ["Priya", "Arjun"]);
+      const msgs: ChatMsg[] = [];
+      if (shot !== "items" && shot !== "home") {
+        for (const text of ["Priya and I shared the pizza, Arjun skipped dessert", "I paid the entire bill", "Rahul had the bread"]) {
+          const out = await api.assistant(s, text, msgs.map((m) => ({ role: m.role, text: m.text })));
+          s = out.state;
+          msgs.push({ role: "user", text }, { role: "assistant", text: out.reply, calls: out.calls, clarification: out.clarification });
+        }
+      }
+      if (shot !== "home") { setStateS(s); setChat(msgs); if (shot === "settle") setPaid({ p2: true }); }
+      setScreen(shot);
+    })();
+  }, []);
   useEffect(() => { db.setDraft(state ? { state, paid, chat } : null); }, [state, paid, chat]);
 
   const toast = useCallback((text: string, kind: "ok" | "error" = "ok") => {
@@ -84,7 +108,7 @@ export default function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <Shell>
-        <main className="no-scrollbar flex-1 overflow-y-auto pb-24"><View /></main>
+        <main key={screen} className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-24"><View /></main>
 
         <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
           {toasts.map((t) => (
@@ -120,7 +144,7 @@ export default function App() {
 /** Phone-width column, centred on larger screens. */
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex h-full max-w-[440px] flex-col bg-bg shadow-2xl sm:my-0">
+    <div className={cx("mx-auto flex h-full flex-col bg-bg shadow-2xl", !location.search.includes("shot=") && "max-w-[440px]")}>
       <div className="relative flex h-full flex-col overflow-hidden">{children}</div>
     </div>
   );

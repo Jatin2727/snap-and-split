@@ -99,7 +99,7 @@ export function Assistant() {
         <div ref={end} />
       </div>
 
-      <div className="border-t border-slate-200/70 bg-white px-4 pb-24 pt-3">
+      <div className="border-t border-slate-200/70 bg-white px-4 pb-3 pt-3">
         {app.chat.length > 0 && !busy && (
           <button onClick={() => app.go("settle")} className="mb-2 flex w-full items-center justify-center gap-1 text-xs font-semibold text-brand">Done? See the settlement <ArrowRight size={13} /></button>
         )}

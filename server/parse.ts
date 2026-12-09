@@ -126,7 +126,7 @@ export function toReceipt(raw: unknown, source: Receipt["source"]): Receipt {
 const MEDIA = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 export async function parseReceipt(imageBase64: string, mediaType: string): Promise<{ receipt: Receipt; expanded: number; demo: boolean }> {
-  if (provider() === "demo") {
+  if (provider() === "demo" || !imageBase64) {
     const { items, expanded } = normalizeItems(demoReceipt().items);
     return { receipt: { ...demoReceipt(), items }, expanded, demo: true };
   }

@@ -230,8 +230,7 @@ export function applyTool(prev: SplitState, toolName: string, rawInput: unknown)
         const everyone = state.people.length === Object.keys(next).length && Object.values(next).every((w) => w === 1);
         if (everyone) delete state.assignments[id]; else state.assignments[id] = next;
       }
-      const names = ids.map((id) => itemById(id)!.name).join(", ");
-      return { ok: true, state, result: `${mode} ok — ${names}: ${ids.map((id) => describeSharers(state, String(id))).join(" | ")}` };
+      return { ok: true, state, result: ids.map((id) => `${itemById(id)!.name} is now shared by ${describeSharers(state, String(id))}`).join("; ") };
     }
 
     case "update_item_share": {
@@ -247,7 +246,7 @@ export function applyTool(prev: SplitState, toolName: string, rawInput: unknown)
       }
       if (Object.keys(next).length === 0) return fail("At least one person needs a weight above 0.");
       state.assignments[item.id] = next;
-      return { ok: true, state, result: `${item.name}: ${describeSharers(state, item.id)}` };
+      return { ok: true, state, result: `${item.name} is now split ${describeSharers(state, item.id)}` };
     }
 
     case "reset_items_to_everyone": {
@@ -255,7 +254,7 @@ export function applyTool(prev: SplitState, toolName: string, rawInput: unknown)
       const bad = badItems(ids);
       if (bad.length) return fail(`Unknown item id(s): ${bad.join(", ")}.`);
       for (const id of ids) delete state.assignments[String(id)];
-      return { ok: true, state, result: `Shared by everyone: ${ids.map((id) => itemById(id)!.name).join(", ")}` };
+      return { ok: true, state, result: `${ids.map((id) => itemById(id)!.name).join(", ")} ${ids.length > 1 ? "are" : "is"} now shared by everyone` };
     }
 
     case "add_participant": {

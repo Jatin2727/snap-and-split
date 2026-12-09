@@ -21,7 +21,7 @@ app.get("/api/health", (_req, res) => res.json({ ok: true, provider: provider() 
 // Receipt photo -> structured, validated line items.
 app.post("/api/parse-receipt", wrap(async (req, res) => {
   const { image, mediaType } = req.body as { image?: string; mediaType?: string };
-  if (provider() !== "demo" && (!image || typeof image !== "string")) return res.status(400).json({ error: "No image received." });
+  // No image = the "Try a sample" button: returns the built-in sample receipt without an AI call.
   const out = await parseReceipt((image ?? "").replace(/^data:[^,]+,/, ""), mediaType || "image/jpeg");
   res.json(out);
 }));
