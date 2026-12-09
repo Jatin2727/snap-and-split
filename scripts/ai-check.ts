@@ -54,7 +54,7 @@ else {
       const people = [{ id: "p1", name: "A", isMe: true }, { id: "p2", name: "B", isMe: false }, { id: "p3", name: "C", isMe: false }];
       const split = computeSplit({ receipt: r, people, assignments: {}, payerId: null, extrasMode: "proportional" });
       check("3-way split adds up exactly", split.shares.reduce((a, s) => a + s.total, 0) === split.grandTotal);
-    } catch (e) { check("photo was read", false, (e as Error).message); }
+    } catch (e) { check("photo was read", false, /unsupported image format/i.test((e as Error).message) ? "this file is not really an image (for example a saved web page renamed .jpg). Save the picture itself and try again" : (e as Error).message); }
     console.log();
   }
 }

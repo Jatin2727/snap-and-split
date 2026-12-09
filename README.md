@@ -45,7 +45,7 @@ Copy `.env.example` to `.env` and set **one** key. `.env` is git-ignored; never 
 |---|---|---|
 | `GEMINI_API_KEY` | one of these two | Google Gemini (default provider) |
 | `ANTHROPIC_API_KEY` | one of these two | Anthropic Claude |
-| `GEMINI_MODEL` | no | default `gemini-2.5-flash` |
+| `GEMINI_MODEL` | no | default `gemini-3.5-flash-lite` |
 | `CRUMBS_MODEL` | no | Claude model, default `claude-opus-5-5` |
 | `LLM_PROVIDER` | no | `gemini` or `claude`, when both keys are set |
 | `PORT` | no | default `8787` |
@@ -68,8 +68,9 @@ With no key the app runs in **demo mode**: a sample receipt and a rule-based ass
 | `npm start` | back end + built app + landing page on :8787 |
 | `npm run dev` | API and front end with hot reload |
 | `npm run build` | build the front end into `dist/` |
-| `npm test` | 18 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
-| `npm run ai:check` | live check against the real AI; needs a key, costs a few cents |
+| `npm test` | 19 unit tests: split maths, assistant behaviour, Gemini request/response contract (offline) |
+| `npm run ai:live` | live end-to-end test on a receipt image with known numbers, then the assistant; needs a key, under 1 cent |
+| `npm run ai:check -- test-receipts` | live check on your own receipt photos; needs a key |
 | `npm run e2e` | starts a server on :8799 and runs 24 end-to-end checks (demo mode, no AI spend) |
 | `npm run typecheck` | TypeScript check |
 | `npm run assets` | regenerate sounds and icons |
@@ -90,7 +91,7 @@ AI_LOG.md, CREDITS_LOG.md   AI process log and token/credit log
 ```
 
 ## Known limits
-- The Gemini integration is covered by offline contract tests, but it has not yet been run against the live API or a real receipt photo (no key was available). Run `npm run ai:check -- test-receipts` to verify it.
+- Gemini is verified live for the split assistant and for reading rendered/digital receipt images (`npm run ai:live`). It has not yet been run on a phone photograph of a paper receipt: put real photos in `test-receipts/` and run `npm run ai:check -- test-receipts`.
 - The promo video is a storyboard (`docs/promo-video.md`), not a rendered file.
 - Saved bills live in the browser's localStorage and in `data/` on the server; there are no user accounts.
 

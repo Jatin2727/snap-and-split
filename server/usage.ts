@@ -14,6 +14,7 @@ const PRICES: Record<string, { in: number; out: number; cacheRead: number }> = {
   "claude-opus-5-5": { in: 4, out: 20, cacheRead: 0.2 },
   "claude-sonnet-5-5": { in: 2, out: 10, cacheRead: 0.1 },
   "claude-haiku-5-5": { in: 0.1, out: 0.5, cacheRead: 0.01 },
+  "gemini-3.5-flash-lite": { in: 0.3, out: 2.5, cacheRead: 0.03 }, // ai.google.dev pricing page, paid tier, read 2026-12-09
   "gemini-2.5-flash": { in: 0.3, out: 2.5, cacheRead: 0.03 },
   "gemini-2.5-pro": { in: 1.25, out: 10, cacheRead: 0.125 },
 };

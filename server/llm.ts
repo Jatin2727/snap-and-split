@@ -8,7 +8,7 @@ import { logUsage } from "./usage.ts";
 export type Provider = "gemini" | "claude" | "demo";
 export interface FnCall { name: string; args: Record<string, unknown> }
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
 
 export function provider(): Provider {
@@ -71,6 +71,7 @@ async function gemini(feature: string, body: Record<string, unknown>, note?: str
     const msg = json.error?.message || res.statusText;
     if (res.status === 429) throw new LlmError("The AI is busy or out of quota. Wait a few seconds and try again.", 429);
     if (res.status === 400 && /api key/i.test(msg)) throw new LlmError("The Gemini API key is invalid. Check GEMINI_API_KEY in .env.", 401);
+    if (res.status === 404) throw new LlmError(`The Gemini model "${GEMINI_MODEL}" is not available for this key. Set GEMINI_MODEL in .env to a current model (for example gemini-3.5-flash-lite). Details: ${msg}`, 502);
     if (res.status === 401 || res.status === 403) throw new LlmError("The Gemini API key is missing or not allowed. Check GEMINI_API_KEY in .env.", 401);
     throw new LlmError(`AI error (${res.status}): ${msg}`, res.status);
   }

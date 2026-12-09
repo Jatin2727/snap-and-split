@@ -186,6 +186,13 @@ export function applyTool(prev: SplitState, toolName: string, rawInput: unknown)
   // Friendly aliases that map onto assign_item.
   if (input.participants !== undefined && input.people === undefined) input.people = input.participants;
   if (input.participant !== undefined && input.person === undefined) input.person = input.participant;
+  // Models sometimes send [""] or ["everyone"] for "all of us": blanks are dropped, and for
+  // split_item_equally an "everyone" word means the empty list (= everybody on the bill).
+  if (Array.isArray(input.people)) {
+    let list = input.people.map((p) => String(p ?? "").trim()).filter(Boolean);
+    if (name === "split_item_equally" && list.some((p) => /^(everyone|everybody|all|all of us|the group|whole group)$/i.test(p))) list = [];
+    input.people = list;
+  }
   if (name === "exclude_participant") { name = "assign_item"; input.mode = "remove"; }
   if (name === "split_item_equally") {
     if (asArray(input.people).length === 0) name = "reset_items_to_everyone";

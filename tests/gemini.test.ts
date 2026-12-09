@@ -162,3 +162,26 @@ test("every successful call is logged with real token counts, and nothing secret
   const disk = fs.readFileSync(path.join(USAGE_DIR, "logs", "ai-usage.jsonl"), "utf8") + fs.readFileSync(path.join(USAGE_DIR, "CREDITS_LOG.md"), "utf8");
   assert.ok(!disk.includes("test-key-not-real"));
 });
+
+test("found in live testing: the model may not add a stranger on its own, and [\"\"] means everyone", async () => {
+  // Live Gemini answered "Rahul had the bread" with add_participant + assign_item. Code turns that into a question.
+  const before = state();
+  queue.push({ json: calls({ name: "add_participant", args: { name: "Rahul" } }, { name: "assign_item", args: { item_ids: ["i3"], people: ["Rahul"], mode: "replace" } }) });
+  const asked = await assistantTurn({ state: before, text: "Rahul had the bread.", history: [] });
+  assert.deepEqual(asked.state, before);
+  assert.equal(asked.clarification!.question, "Rahul isn't on this bill. Should I add them?");
+  assert.deepEqual(asked.clarification!.options, ["Add Rahul", "No, someone else"]);
+  // Once the user says so, the same calls go through.
+  queue.push({ json: calls({ name: "add_participant", args: { name: "Rahul" } }, { name: "assign_item", args: { item_ids: ["i3"], people: ["Rahul"], mode: "replace" } }) });
+  const added = await assistantTurn({ state: before, text: "Add Rahul", history: [{ role: "user", text: "Rahul had the bread." }, { role: "assistant", text: asked.reply }] });
+  assert.equal(added.state.people.length, 4);
+  assert.deepEqual(Object.keys(added.state.assignments.i3), [added.state.people[3].id]);
+  // Live Gemini sent participants: [""] for "between everyone".
+  const narrowed = state(); narrowed.assignments.i4 = { p1: 1, p2: 1 };
+  for (const participants of [[""], ["everyone"], []]) {
+    queue.push({ json: calls({ name: "split_item_equally", args: { item_ids: ["i4"], participants } }) });
+    const out = await assistantTurn({ state: narrowed, text: "Split the pizza equally between everyone", history: [] });
+    assert.ok(out.calls[0].ok, JSON.stringify(participants));
+    assert.equal(computeSplit(out.state).shares.filter((s) => s.lines.some((l) => l.itemId === "i4")).length, 3);
+  }
+});

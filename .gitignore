@@ -9,3 +9,6 @@ data/
 
 # Your own receipt photos for `npm run ai:check` (may contain personal details)
 test-receipts/
+
+# Saved web pages dropped into the project by mistake
+*_files/

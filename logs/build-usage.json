@@ -1,5 +1,23 @@
 [
-  { "date": "2026-12-09", "tool": "Claude Code (Opus 5.5, then Fable 5.2)", "task": "Plan, scaffold, write app + server + tests, debug, brand assets, docs", "tokens": "~331k tokens in the session context by the final commit (Max plan: 15% of the 5-hour limit, 13% of the weekly limit used)", "cost": "Covered by plan; no extra-usage credits spent (0.00)" },
-  { "date": "2026-12-09", "tool": "Gemini / Claude API (in-app)", "task": "Receipt reading and split assistant", "tokens": "0 so far: no API key configured yet, app ran in demo mode", "cost": "$0.00" },
-  { "date": "2026-12-09", "tool": "Image / voice / music / video generators", "task": "Logo, icon, sounds, promo video", "tokens": "0: logo, icon and sounds were generated in code; video is a storyboard only", "cost": "$0.00" }
+  {
+    "date": "2026-12-09",
+    "tool": "Claude Code (Opus 5.5, then Fable 5.2)",
+    "task": "Plan, scaffold, write app + server + tests, debug, brand assets, docs",
+    "tokens": "~331k tokens in the session context by the final commit (Max plan: 15% of the 5-hour limit, 13% of the weekly limit used)",
+    "cost": "Covered by plan; no extra-usage credits spent (0.00)"
+  },
+  {
+    "date": "2026-12-09",
+    "tool": "Gemini API, gemini-3.5-flash-lite (in-app + live tests)",
+    "task": "Receipt reading and split assistant, live test runs",
+    "tokens": "See section 1: every call is logged automatically with the token counts the API returned",
+    "cost": "Estimated at Google's published paid-tier price ($0.30 in / $2.50 out per 1M tokens). If the key is on the free tier the amount actually billed is $0"
+  },
+  {
+    "date": "2026-12-09",
+    "tool": "Image / voice / music / video generators",
+    "task": "Logo, icon, sounds, promo video",
+    "tokens": "0: logo, icon and sounds were generated in code; video is a storyboard only",
+    "cost": "$0.00"
+  }
 ]

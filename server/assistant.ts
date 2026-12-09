@@ -26,7 +26,7 @@ How to read instructions:
 
 Ask instead of guessing. Call ask_clarification, alone, with one short question and 2-4 tappable options, when:
 - the words could mean more than one item (e.g. "the pizza" with two pizzas on the bill) or more than one person;
-- someone is named who is not on the bill and it is unclear whether they are new or a mishearing;
+- someone is named who is not on the bill ("Rahul had the bread" when there is no Rahul): ask "Rahul isn't on this bill. Should I add them?" with options "Add Rahul" and "No, someone else". Call add_participant only when the user explicitly asks to add a person or answers yes to that question;
 - "we", "us" or "the rest" does not clearly identify people;
 - no item on the bill matches, or a number is missing or implausible.
 A wrong split costs someone real money; a question costs seconds. Do not ask when the instruction is clear.
@@ -90,15 +90,33 @@ export async function assistantTurn(req: AssistantRequest): Promise<AssistantRes
     plan = ruleBasedPlan(req.state, req.text, req.history);
   } else {
     const notes = [...new Set([...(req.notes ?? []), ...relevantNotes(req.state)])].slice(0, 6);
+    // A tapped answer to our own "X isn't on this bill. Should I add them?" carries the original request with it,
+    // so the model adds the person AND finishes what the user first asked (seen live: it only added them).
+    let instruction = req.text;
+    const prevA = req.history[req.history.length - 1];
+    const prevU = [...req.history].reverse().find((t) => t.role === "user");
+    const addAnswer = req.text.match(/^\s*add\s+(.{1,24}?)\s*$/i);
+    if (addAnswer && prevU && prevA?.role === "assistant" && /isn't on this bill\. Should I add them\?/i.test(prevA.text)) {
+      instruction = `Add ${addAnswer[1]} to the bill as a new person, then carry out my earlier instruction: "${prevU.text}"`;
+    }
     const recent = req.history.slice(-6).map((t) => `${t.role === "user" ? "User" : "Assistant"}: ${t.text}`).join("\n");
     const user =
       `<bill>\n${describeState(req.state)}\n</bill>` +
       (notes.length ? `\n<group_notes>\n${notes.map((n) => `- ${n}`).join("\n")}\n</group_notes>` : "") +
       (recent ? `\n<recent_conversation>\n${recent}\n</recent_conversation>` : "") +
-      `\n\nInstruction from the user: ${req.text}`;
+      `\n\nInstruction from the user: ${instruction}`;
     const out = await planCalls("split_assistant", SYSTEM, user, TOOL_DEFS);
     plan = out.calls;
     text = out.text;
+    // Code-level rule, not left to the model: a new person joins the bill only when the user said so
+    // ("add Rahul", or answering our own "Should I add them?"). Otherwise the whole plan becomes a question.
+    const lastAssistant = [...req.history].reverse().find((t) => t.role === "assistant")?.text ?? "";
+    const askedToAdd = /\b(add|include|invite|plus|joined|joining|new (?:person|friend|roommate|flatmate))\b/i.test(req.text) || /should i add/i.test(lastAssistant);
+    const newcomer = plan.find((c) => c.name === "add_participant");
+    if (newcomer && !askedToAdd) {
+      const who = String(newcomer.args?.name ?? "").trim() || "That person";
+      plan = [{ name: "ask_clarification", args: { question: `${who} isn't on this bill. Should I add them?`, options: [`Add ${who}`, "No, someone else"] } }];
+    }
   }
 
   const { state, calls, clarification, notes } = execute(req.state, plan);

@@ -76,3 +76,15 @@ Token and credit numbers live in `CREDITS_LOG.md`.
 - **What went wrong:** two assertions in my first draft were wrong about my own code (usage field names; the knowledge base re-categorises a row I expected to stay "other"). The test run caught both.
 - **Live check:** `npm run ai:check -- test-receipts` is written and exits with "Nothing was tested" when there is no key. It has not been run with one.
 - **Honest status:** request shape and model name (`gemini-2.5-flash`) come from my knowledge of the API, not from a successful call. The first live run may still surface a mismatch.
+
+## 13. Live Gemini testing (first real API calls)
+- **Tool:** Gemini API, model `gemini-3.5-flash-lite`, called from the app's own server code. Claude Code (Fable 5.2) ran the tests and made the fixes.
+- **Setup problems found:** the key had been pasted into `.env.example`, a tracked file, and there was no `.env`. I copied it to the git-ignored `.env` and restored `.env.example` so the key cannot be committed. `test-receipts/Bill.jpg` was a saved ChatGPT web page renamed .jpg, not an image; its `Bill_files/` folder had landed in the project root and is now git-ignored. One real 320×480 receipt thumbnail was inside it and was used as a test image.
+- **AI/integration mistakes found by the live run:**
+  1. The default model `gemini-2.5-flash` returned HTTP 404 ("no longer available to new users"). Switched to `gemini-3.5-flash-lite`, the model the API itself recommended; price taken from Google's pricing page the same day.
+  2. For "Rahul had the bread" Gemini called `add_participant` + `assign_item` instead of asking. Fixed in code, not only in the prompt: a new person is added only when the user says so; otherwise the plan becomes the question "Rahul isn't on this bill. Should I add them?".
+  3. For "between everyone" Gemini once sent `participants: [""]`, which failed. Blank names are now dropped and "everyone" means the whole group.
+  4. After "Add Rahul", Gemini added him but forgot the bread. The server now sends the original instruction along with the answer.
+- **Live results after the fixes:** `npm run ai:live` passes 30 of 30 checks (vision on a rendered, skewed, grainy receipt with known numbers: store, date, 6 rows, quantities, prices, subtotal, CGST+SGST summed, tip, discount, total; then four assistant instructions; then the maths). The receipt thumbnail: all 6 rows, quantities and prices correct; the total is cut off in the image and Gemini reported it as not visible instead of inventing one. One wording slip: "Oranges juice".
+- **Not yet proven:** a phone photograph of a crumpled paper receipt. No such photo was available.
+- **Usage:** 30 live calls, 74,099 tokens in, 3,387 out, about $0.031 at paid-tier prices (see `CREDITS_LOG.md`; raw rows in `logs/ai-usage.jsonl`).
