@@ -207,4 +207,4 @@ If the phone refuses the file:
 - **"App not installed as app isn't compatible with your phone"**: the phone runs an Android version older than 8.0.
 
 ### What is verified
-The APK is built, signed (debug) and its contents checked on the build PC. The web part was tested in a desktop browser at phone sizes against a production-mode server, with a stand-in for the native layer. It has not been run on a phone or emulator: the camera hand-over, microphone permission, speech recognition, spoken replies, the share sheet, back gesture, status bar and keyboard behaviour still need a check on a real device.
+The APK is built, signed (debug) and its contents checked on the build PC. The web part was tested in a desktop browser at phone sizes against a production-mode server, with a stand-in for the native layer. The debug APK has been installed on one phone (reported by its owner). No feature has been checked there yet, and it has not been run on an emulator: the camera hand-over, microphone permission, speech recognition, spoken replies, the share sheet, back gesture, status bar and keyboard behaviour still need a check on a real device.
