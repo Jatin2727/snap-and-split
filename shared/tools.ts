@@ -348,7 +348,17 @@ export function applyTool(prev: SplitState, toolName: string, rawInput: unknown)
     case "ask_clarification": {
       const question = String(input.question ?? "").trim();
       if (!question) return fail("question is empty.");
-      const options = asArray(input.options).map(String).filter(Boolean).slice(0, 4);
+      let options = asArray(input.options).map(String).filter(Boolean).slice(0, 4);
+      if (options.length === 0) {
+        // Contextual defaults: "Add <Name>" when the question is about someone not on the bill, else the people.
+        const known = new Set(prev.people.map((p) => norm(p.name)));
+        const aboutAdding = /not on|isn'?t on|add (?:them|him|her)/i.test(question);
+        const SKIP = new Set(["should", "do", "did", "who", "which", "is", "add", "i", "she", "he", "they", "the", "no", "yes"]);
+        const stranger = aboutAdding
+          ? (question.match(/\b[A-Z][a-z]{1,23}\b/g) ?? []).find((w) => !known.has(norm(w)) && !SKIP.has(w.toLowerCase()))
+          : undefined;
+        options = stranger ? [`Add ${stranger}`, "No, someone else"] : prev.people.map((p) => p.name).slice(0, 4);
+      }
       return { ok: true, state: prev, result: "Question shown to the user.", clarification: { question, options } };
     }
 

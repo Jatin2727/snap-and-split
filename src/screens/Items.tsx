@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Plus, ScanLine, Trash2 } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { fmt, minorDigits, toMinor } from "../../shared/money.ts";
 import { receiptComputedTotal } from "../../shared/split.ts";
 import type { Item, Receipt } from "../../shared/types.ts";
@@ -75,9 +76,8 @@ export function Items() {
           return (
             <div key={it.id} className={cx("flex items-center gap-2 rounded-2xl px-2 py-1.5", low && "bg-amber-50/70")}>
               <div className="min-w-0 flex-1">
-                <input value={it.name} onChange={(e) => setItem(it.id, { name: e.target.value })} placeholder="Item name" aria-label="Item name"
-                  className="w-full truncate border-0 bg-transparent text-sm font-medium outline-none placeholder:text-slate-300" />
-                <p className="truncate text-[11px] text-muted">
+                <NameField value={it.name} onChange={(name) => setItem(it.id, { name })} />
+                <p className="break-words text-[11px] leading-snug text-muted">
                   {it.qty > 1 && <>×{it.qty} · </>}{it.isDiscount ? "discount" : it.category.replace("_", " ")}
                   {it.rawName && it.rawName.toLowerCase() !== it.name.toLowerCase() && <> · printed “{it.rawName}”</>}
                   {low && <b className="text-amber-700"> · please check</b>}
@@ -119,5 +119,22 @@ export function Items() {
         <Button className="w-full" disabled={r.items.length === 0} onClick={() => { app.sound("tap"); app.go("assign"); }}>Looks right — assign people <ArrowRight size={18} /></Button>
       </div>
     </div>
+  );
+}
+
+/** Item name that wraps onto extra lines instead of being cut off; grows with its text. */
+function NameField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea ref={ref} rows={1} value={value} placeholder="Item name" aria-label="Item name"
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+      className="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-sm font-medium leading-snug outline-none placeholder:text-slate-300" />
   );
 }

@@ -60,3 +60,10 @@ Token and credit numbers live in `CREDITS_LOG.md`.
 - **What went wrong:** the first version of the e2e script deleted the real `data/` folder when it finished. It was empty at the time, but it would have wiped saved bills later. Fixed: the test now uses its own temporary `DATA_DIR`.
 - **Secrets check:** no `.env` in the repo; a pattern scan of every commit for Anthropic, Google and GitHub key formats and private keys found nothing.
 - **Still unverified:** real receipt photos (no key), sounds by ear, Hindi/Marathi by a native speaker.
+
+## 11. UI fixes after the browser walkthrough
+- **Tool:** Claude Code (Fable 5.2). **Prompt summary:** "Fix only the seven issues found in the visual inspection; no redesign, no backend changes, keep demo mode; test, log, commit, do not push."
+- **Fixed:** item names wrap (auto-growing text area instead of a one-line input); nav bar is opaque and the scroll area has more bottom room; "Get started" turns solid white with indigo text once a name is typed; pronouns ("she", "he", "they"…) get "Who do you mean by …?" with the people as quick replies, and the answer re-runs the instruction; every clarification carries quick replies (also when an LLM sends none); the copy error now says "Use Share or Export"; the welcome screen animates position only, never opacity.
+- **What went wrong:** my patch script mangled three regexes again (a `$&` in a replacement string pasted source text into the file, and `\n` / `\b` lost their backslashes). Caught by reading the patched lines before running anything; repaired by hand.
+- **Verification:** 10 unit tests (2 new) and the 24 end-to-end checks pass. The screens were checked at 375×812 in headless Edge driven over the DevTools protocol, because a WhatsApp share popup was blocking navigation in the in-app browser pane. Measured: no clipped item names, content ends 32–48 px above the nav and Scan button on Items and Settings, no horizontal overflow, no console errors.
+- **Still unverified:** Copy succeeding in a normal browser (clipboard is blocked in both test browsers), and the LLM path, which still has no key.

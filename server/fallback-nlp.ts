@@ -16,6 +16,9 @@ const GROUPS: Record<string, (i: Item) => boolean> = {
 };
 const GROUP_ALIASES: Record<string, string> = { desserts: "dessert", drink: "drinks", beverages: "drinks", booze: "alcohol", beer: "alcohol", "non veg": "meat", nonveg: "meat" };
 
+// Words that stand in for a person. Never offer to add these as a new participant.
+const PRONOUNS = /^(she|he|they|them|her|him|his|hers|their|theirs|we|us|our|ours|it|someone|somebody|anyone|anybody|nobody|the rest|the others|others|everyone else|that guy|this guy|the girls|the guys|the boys)$/;
+
 const ask = (question: string, options: string[]): FnCall[] => [{ name: "ask_clarification", args: { question, options: options.slice(0, 4) } }];
 
 function findItems(state: SplitState, phrase: string): { ids: string[] } | { ask: FnCall[] } {
@@ -42,7 +45,8 @@ function findPeople(state: SplitState, phrase: string): { names: string[]; every
   for (const part of p.split(/\s*(?:,| and | n | with )\s*/).map((s) => s.trim()).filter(Boolean)) {
     const person = findPerson(state, part);
     if (typeof person === "string") {
-      if (/^(we|us|the rest|others|they)$/.test(part)) return { ask: ask(`Who exactly do you mean by "${part}"?`, state.people.map((x) => x.name)) };
+      if (PRONOUNS.test(part)) return { ask: ask(`Who do you mean by "${part}"?`, state.people.map((x) => x.name)) };
+      if (!/^[a-z][a-z' -]{1,23}$/.test(part)) return { ask: ask("Who do you mean?", state.people.map((x) => x.name)) };
       const pretty = part.charAt(0).toUpperCase() + part.slice(1);
       return { ask: ask(`${pretty} isn't on this bill. Should I add them?`, [`Add ${pretty}`, "No, someone else"]) };
     }
@@ -146,6 +150,13 @@ export function ruleBasedPlan(state: SplitState, text: string, history: Turn[] =
       if (replan.length && replan[0].name !== "ask_clarification") return replan;
     }
     const person = findPerson(state, text);
+    // "Who do you mean by "she"?" -> "Priya": re-run the earlier instruction with the name filled in.
+    const pron = lastA.text.match(/Who do you mean by "([^"]+)"/i);
+    if (typeof person !== "string" && pron) {
+      const word = pron[1].replace(/[^a-z ]/gi, ""); // pronouns are plain words, so no regex escaping is needed
+      const filled = lastU.text.replace(new RegExp(`\\b${word}\\b`, "i"), person.name);
+      if (filled !== lastU.text) return ruleBasedPlan(state, filled);
+    }
     if (typeof person !== "string" && /who paid/i.test(lastA.text)) return [{ name: "set_payer", args: { participant: person.name } }];
   }
 

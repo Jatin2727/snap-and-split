@@ -108,7 +108,7 @@ export default function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <Shell>
-        <main key={screen} className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-24"><View /></main>
+        <main key={screen} className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-32"><View /></main>
 
         <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
           {toasts.map((t) => (
@@ -119,7 +119,7 @@ export default function App() {
           ))}
         </div>
 
-        <nav className="absolute inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5 backdrop-blur">
+        <nav className="absolute inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5">
           <div className="grid grid-cols-5">
             {TABS.map((t) => {
               const on = active === t.id;

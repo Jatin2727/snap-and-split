@@ -98,3 +98,27 @@ test("receipt JSON is validated; non-receipts are rejected", () => {
   assert.equal(r.items[1].total, -100);
   assert.equal(r.subtotal, null);
 });
+
+test("pronouns are never offered as new participants; the answer fills them in", async () => {
+  for (const word of ["She", "He", "They"]) {
+    const out = say(base(), `${word} had the snacks`);
+    assert.ok(out.clarification, `${word} -> question`);
+    assert.doesNotMatch(out.clarification!.question, /isn't on this bill/);
+    assert.deepEqual(out.clarification!.options, ["Jatin", "Priya", "Arjun"]);
+  }
+  const first = await assistantTurn({ state: base(), text: "She had the snacks", history: [] });
+  const second = await assistantTurn({
+    state: first.state, text: "Priya",
+    history: [{ role: "user", text: "She had the snacks" }, { role: "assistant", text: first.reply }],
+  });
+  assert.deepEqual(Object.keys(second.state.assignments.i6), ["p2"]);
+});
+
+test("clarifications always carry quick replies, including 'Add Rahul'", () => {
+  assert.deepEqual(say(base(), "Rahul had the bread").clarification!.options, ["Add Rahul", "No, someone else"]);
+  // An LLM that forgets to send options still gets contextual ones.
+  const noOpts = applyTool(base(), "ask_clarification", { question: "Rahul isn't on this bill. Should I add them?" });
+  assert.deepEqual(noOpts.clarification!.options, ["Add Rahul", "No, someone else"]);
+  const which = applyTool(base(), "ask_clarification", { question: "Who paid the bill?" });
+  assert.deepEqual(which.clarification!.options, ["Jatin", "Priya", "Arjun"]);
+});

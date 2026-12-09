@@ -1,6 +1,6 @@
 import { ArrowRight, Bot, ReceiptText, ScanLine } from "lucide-react";
 import { useState } from "react";
-import { Button, Logo } from "../ui.tsx";
+import { Button, Logo, cx } from "../ui.tsx";
 
 export function Welcome({ initial, onDone }: { initial: string; onDone: (name: string) => void }) {
   const [name, setName] = useState(initial);
@@ -10,7 +10,7 @@ export function Welcome({ initial, onDone }: { initial: string; onDone: (name: s
     { icon: ReceiptText, title: "Settle it", text: "Exact amounts for everyone, ready to share." },
   ];
   return (
-    <div className="grad flex h-full flex-col overflow-y-auto px-6 pb-8 pt-12 text-white">
+    <div className="welcome grad flex h-full flex-col overflow-y-auto px-6 pb-8 pt-12 text-white">
       <div className="rise flex items-center gap-3">
         <div className="rounded-2xl bg-white/15 p-1.5 backdrop-blur"><Logo size={44} /></div>
         <div>
@@ -35,7 +35,8 @@ export function Welcome({ initial, onDone }: { initial: string; onDone: (name: s
         <label htmlFor="name" className="text-xs font-medium text-white/80">What should we call you?</label>
         <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={24}
           className="mt-1.5 w-full rounded-2xl border-0 bg-white px-4 py-3.5 text-base font-medium text-ink outline-none ring-white/60 placeholder:text-slate-400 focus:ring-4" />
-        <Button type="submit" variant="ghost" disabled={!name.trim()} className="mt-3 w-full !py-3.5 !text-base !text-brand">
+        <Button type="submit" variant="ghost" disabled={!name.trim()}
+          className={cx("mt-3 w-full !border-0 !py-3.5 !text-base disabled:!opacity-100", name.trim() ? "!bg-white !text-brand shadow-xl shadow-black/20" : "!bg-white/25 !text-white/80")}>
           Get started <ArrowRight size={18} />
         </Button>
       </form>

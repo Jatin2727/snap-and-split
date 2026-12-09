@@ -21,7 +21,7 @@ export function Settle() {
   const existingId = db.currentId();
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); app.toast("Summary copied"); } catch { app.toast("Copy isn't available here. Use Download instead.", "error"); }
+    try { await navigator.clipboard.writeText(text); app.toast("Summary copied"); } catch { app.toast("Couldn't copy in this browser. Use Share or Export instead.", "error"); }
   };
   const share = async () => {
     if (navigator.share) { try { await navigator.share({ title: "Snap & Split", text }); } catch { /* user closed the sheet */ } }
