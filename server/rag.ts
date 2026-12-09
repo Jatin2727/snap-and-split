@@ -22,29 +22,34 @@ function lookupToken(tok: string): KbEntry | undefined {
   const hit = ABBR.get(tok);
   if (hit) return hit;
   if (tok.length < 3) return undefined;
+  // Only guess for tokens that look like shorthand (vowels dropped: "mlk", "chkn"). A normal word or a
+  // brand such as "coca" is left alone: guessing turned "Coca-Cola" into "Cocktail cola" on a real receipt.
+  if ((tok.match(/[aeiou]/g) ?? []).length > 1) return undefined;
   // Unknown abbreviation: accept a KB word only if exactly one is a plausible expansion.
   const cands = KB.filter((e) => e.kind === "word" && isAbbrev(tok, norm(e.name).split(" ")[0]) && tok.length >= Math.ceil(norm(e.name).split(" ")[0].length / 2));
   return cands.length === 1 ? cands[0] : undefined;
 }
 
-export interface Expansion { name: string; category?: Category; matched: number; total: number }
+export interface Expansion { name: string; category?: Category; matched: number; changed: number; total: number }
 
 /** "ORG BNNA 2LB" -> { name: "Organic bananas 2lb", category: "produce" } */
 export function expandName(raw: string): Expansion {
   const toks = tokens(raw);
   let matched = 0;
+  let changed = 0; // tokens the KB actually rewrote ("mlk" -> "milk"), not ones it merely recognised
   let category: Category | undefined;
   const out = toks.map((t) => {
     if (SIZE.test(t)) return t;
     const e = lookupToken(t);
     if (!e) return t;
+    if (norm(e.name) !== t) changed++;
     matched++;
     if (e.category && !category) category = e.category;
     return e.name;
   });
   const words = toks.filter((t) => !SIZE.test(t)).length;
   const name = out.join(" ");
-  return { name: name.charAt(0).toUpperCase() + name.slice(1), category, matched, total: words };
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), category, matched, changed, total: words };
 }
 
 /**
@@ -57,7 +62,8 @@ export function normalizeItems(items: Item[]): { items: Item[]; expanded: number
     const ex = expandName(item.rawName || item.name);
     const untouched = norm(item.name) === norm(item.rawName);
     const out = { ...item };
-    if (ex.matched > 0 && ex.matched >= ex.total / 2 && (untouched || item.confidence < 0.6)) {
+    // Rewrite the name only when the KB decoded real shorthand; an already readable name stays as the model wrote it.
+    if (ex.changed > 0 && ex.matched >= ex.total / 2 && (untouched || item.confidence < 0.6)) {
       out.name = ex.name;
       expanded++;
     }

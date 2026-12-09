@@ -88,3 +88,8 @@ Token and credit numbers live in `CREDITS_LOG.md`.
 - **Live results after the fixes:** `npm run ai:live` passes 30 of 30 checks (vision on a rendered, skewed, grainy receipt with known numbers: store, date, 6 rows, quantities, prices, subtotal, CGST+SGST summed, tip, discount, total; then four assistant instructions; then the maths). The receipt thumbnail: all 6 rows, quantities and prices correct; the total is cut off in the image and Gemini reported it as not visible instead of inventing one. One wording slip: "Oranges juice".
 - **Not yet proven:** a phone photograph of a crumpled paper receipt. No such photo was available.
 - **Usage:** 30 live calls, 74,099 tokens in, 3,387 out, about $0.031 at paid-tier prices (see `CREDITS_LOG.md`; raw rows in `logs/ai-usage.jsonl`).
+
+## 14. Real receipt image and the "Cocktail cola" bug
+- **Test:** `test-receipts/freshmart-receipt.png` (1024×1536 PNG of a creased FreshMart receipt) read live by `gemini-3.5-flash-lite`. Store, date, all 7 quantities and amounts, subtotal 471.00, discount 20.00, GST 22.55 and total 473.55 matched the image; the arithmetic on the receipt is consistent.
+- **What went wrong (our code, not Gemini):** Gemini returned "Coca-Cola 750ml", then the abbreviation knowledge base rewrote it to "Cocktail cola 750ml" because "coca" passed the fuzzy "is this an abbreviation of cocktail?" test. Found by comparing the output with the image row by row.
+- **Fix:** the fuzzy guess now applies only to vowel-dropped shorthand ("mlk", "chkn"), and a name is rewritten only when the KB actually decoded something, so readable names stay exactly as the model wrote them. Regression test added with the seven real item names.

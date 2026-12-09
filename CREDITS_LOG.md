@@ -6,20 +6,36 @@ One place for every AI credit this project has spent.
 - **Section 2** is kept by hand for AI tools used while building (coding agent, image, voice, music).
 - Raw per-call rows: `logs/ai-usage.jsonl`. Prices are per 1M tokens (see PRICES in server/usage.ts); costs are estimates.
 
-_Last updated: 2026-12-09T08:26:30.812Z_
+_Last updated: 2026-12-09T08:38:14.910Z_
 
 ## 1. In-app AI calls (automatic)
 
 | Feature | Calls | Input tokens | Output tokens | Cache read | Cache write | Est. cost |
 |---|---:|---:|---:|---:|---:|---:|
-| receipt_parse | 5 | 10,998 | 2,204 | 0 | 0 | $0.0088 |
-| split_assistant | 25 | 63,101 | 1,183 | 0 | 0 | $0.0219 |
-| **Total** | **30** | **74,099** | **3,387** | **0** | **0** | **$0.0307** |
+| receipt_parse | 9 | 19,758 | 4,092 | 0 | 0 | $0.0162 |
+| split_assistant | 37 | 93,821 | 1,825 | 0 | 0 | $0.0327 |
+| **Total** | **46** | **113,579** | **5,917** | **0** | **0** | **$0.0489** |
 
 ### Last 25 calls
 
 | Time (UTC) | Feature | Model | In | Out | Cost | ms | Note |
 |---|---|---|---:|---:|---:|---:|---|
+| 2026-12-09 08:38:14 | split_assistant | gemini-3.5-flash-lite | 2,569 | 56 | $0.0009 | 792 |  |
+| 2026-12-09 08:38:14 | split_assistant | gemini-3.5-flash-lite | 2,555 | 33 | $0.0008 | 905 |  |
+| 2026-12-09 08:38:13 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 1015 |  |
+| 2026-12-09 08:38:12 | split_assistant | gemini-3.5-flash-lite | 2,561 | 76 | $0.0010 | 780 |  |
+| 2026-12-09 08:38:11 | receipt_parse | gemini-3.5-flash-lite | 2,190 | 472 | $0.0018 | 2286 |  |
+| 2026-12-09 08:38:07 | split_assistant | gemini-3.5-flash-lite | 2,569 | 56 | $0.0009 | 853 |  |
+| 2026-12-09 08:38:06 | split_assistant | gemini-3.5-flash-lite | 2,555 | 45 | $0.0009 | 1239 |  |
+| 2026-12-09 08:38:05 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 984 |  |
+| 2026-12-09 08:38:04 | split_assistant | gemini-3.5-flash-lite | 2,561 | 76 | $0.0010 | 1205 |  |
+| 2026-12-09 08:38:02 | receipt_parse | gemini-3.5-flash-lite | 2,190 | 472 | $0.0018 | 3887 |  |
+| 2026-12-09 08:35:14 | receipt_parse | gemini-3.5-flash-lite | 2,190 | 472 | $0.0018 | 3135 |  |
+| 2026-12-09 08:34:59 | split_assistant | gemini-3.5-flash-lite | 2,569 | 59 | $0.0009 | 914 |  |
+| 2026-12-09 08:34:58 | split_assistant | gemini-3.5-flash-lite | 2,555 | 36 | $0.0009 | 1164 |  |
+| 2026-12-09 08:34:57 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 1018 |  |
+| 2026-12-09 08:34:56 | split_assistant | gemini-3.5-flash-lite | 2,561 | 76 | $0.0010 | 806 |  |
+| 2026-12-09 08:34:55 | receipt_parse | gemini-3.5-flash-lite | 2,190 | 472 | $0.0018 | 4913 |  |
 | 2026-12-09 08:25:53 | split_assistant | gemini-3.5-flash-lite | 2,569 | 69 | $0.0009 | 1214 |  |
 | 2026-12-09 08:25:52 | split_assistant | gemini-3.5-flash-lite | 2,555 | 46 | $0.0009 | 813 |  |
 | 2026-12-09 08:25:51 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 1120 |  |
@@ -29,22 +45,6 @@ _Last updated: 2026-12-09T08:26:30.812Z_
 | 2026-12-09 08:25:13 | receipt_parse | gemini-3.5-flash-lite | 2,202 | 427 | $0.0017 | 3281 |  |
 | 2026-12-09 08:25:07 | split_assistant | gemini-3.5-flash-lite | 2,569 | 56 | $0.0009 | 2543 |  |
 | 2026-12-09 08:25:04 | split_assistant | gemini-3.5-flash-lite | 2,555 | 45 | $0.0009 | 1717 |  |
-| 2026-12-09 08:25:02 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 1209 |  |
-| 2026-12-09 08:25:01 | split_assistant | gemini-3.5-flash-lite | 2,561 | 76 | $0.0010 | 2631 |  |
-| 2026-12-09 08:24:42 | split_assistant | gemini-3.5-flash-lite | 2,475 | 47 | $0.0009 | 723 |  |
-| 2026-12-09 08:24:42 | split_assistant | gemini-3.5-flash-lite | 2,421 | 43 | $0.0008 | 1000 |  |
-| 2026-12-09 08:24:41 | split_assistant | gemini-3.5-flash-lite | 2,607 | 27 | $0.0008 | 856 |  |
-| 2026-12-09 08:24:40 | split_assistant | gemini-3.5-flash-lite | 2,551 | 25 | $0.0008 | 943 |  |
-| 2026-12-09 08:24:39 | split_assistant | gemini-3.5-flash-lite | 2,525 | 43 | $0.0009 | 771 |  |
-| 2026-12-09 08:24:38 | split_assistant | gemini-3.5-flash-lite | 2,427 | 81 | $0.0009 | 903 |  |
-| 2026-12-09 08:24:37 | receipt_parse | gemini-3.5-flash-lite | 2,202 | 427 | $0.0017 | 3047 |  |
-| 2026-12-09 08:24:14 | split_assistant | gemini-3.5-flash-lite | 2,483 | 16 | $0.0008 | 654 |  |
-| 2026-12-09 08:24:14 | split_assistant | gemini-3.5-flash-lite | 2,450 | 43 | $0.0008 | 801 |  |
-| 2026-12-09 08:24:13 | split_assistant | gemini-3.5-flash-lite | 2,637 | 17 | $0.0008 | 872 |  |
-| 2026-12-09 08:24:12 | split_assistant | gemini-3.5-flash-lite | 2,581 | 39 | $0.0009 | 1076 |  |
-| 2026-12-09 08:24:11 | split_assistant | gemini-3.5-flash-lite | 2,555 | 43 | $0.0009 | 860 |  |
-| 2026-12-09 08:24:10 | split_assistant | gemini-3.5-flash-lite | 2,456 | 81 | $0.0009 | 1223 |  |
-| 2026-12-09 08:24:09 | receipt_parse | gemini-3.5-flash-lite | 2,202 | 477 | $0.0019 | 2686 |  |
 
 ## 2. Build-time AI usage (manual)
 

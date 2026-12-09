@@ -122,3 +122,14 @@ test("clarifications always carry quick replies, including 'Add Rahul'", () => {
   const which = applyTool(base(), "ask_clarification", { question: "Who paid the bill?" });
   assert.deepEqual(which.clarification!.options, ["Jatin", "Priya", "Arjun"]);
 });
+
+test("KB leaves readable names and brands alone (real receipt: 'Coca-Cola' became 'Cocktail cola')", () => {
+  const row = (name: string) => ({ id: "x", name, rawName: name, qty: 1, total: 100, category: "other" as const, taxable: true, isDiscount: false, confidence: 1 });
+  for (const name of ["Coca-Cola 750ml", "Tomato (1 kg)", "Amul Milk 1L", "Lay's Classic 52g", "Paneer 200g", "Whole Wheat Bread", "Banana (1 kg)"]) {
+    assert.equal(normalizeItems([row(name)]).items[0].name, name);
+  }
+  assert.equal(normalizeItems([row("Coca-Cola 750ml")]).items[0].category, "beverages");
+  // Real shorthand is still decoded.
+  assert.match(normalizeItems([row("ORG BNNA 1KG")]).items[0].name, /Organic bananas/i);
+  assert.match(normalizeItems([row("CHKN BRST BNLS 500G")]).items[0].name, /Chicken breast/i);
+});
