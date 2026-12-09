@@ -83,8 +83,8 @@ for you to check; nothing is sent until you press send. The speaker button in th
 | `npm run typecheck` | TypeScript check |
 | `npm run assets` | regenerate sounds and icons |
 | `npm run screenshots` | re-capture store screenshots (server must be running) |
-| `npm run android:debug` | build the Android debug APK (needs Java 21 and the Android SDK; see "Android app") |
-| `npm run android:release` | build the Android release APK (signed when `android/keystore.properties` exists) |
+| `npm run android:debug` | build the Android debug APK into `apk/` (needs Java 21 and the Android SDK; see "Android app") |
+| `npm run android:release` | build the Android release APK into `apk/`, signed with the key in `android/keystore.properties`; without a key it builds the debug APK instead |
 | `npm run android:sync` | rebuild the Android web bundle and copy it into `android/` without building an APK |
 
 ## Project structure
@@ -94,6 +94,7 @@ server/    Express API: receipt parsing, assistant, retrieval, usage logging
 src/       React + Tailwind PWA (8 screens)
 public/    PWA manifest, service worker, icons, sounds
 android/   Android app project (Capacitor); `npm run android:debug` builds the APK
+apk/       the finished, installable APK (one file; git-ignored, made by the build)
 landing/   one-page marketing site (served at /)
 brand/     logo, icon, store screenshots, sounds
 docs/      store listing (EN/HI/MR), brand kit, promo storyboard
@@ -171,14 +172,14 @@ Java 21 and the Android SDK (platform 37, build-tools 37.0.0). They are not part
 
 ### Build
 ```
-npm run android:debug      # android/app/build/outputs/apk/debug/app-debug.apk
-npm run android:release    # android/app/build/outputs/apk/release/app-release.apk   (signed, see below)
+npm run android:debug      # apk/SnapAndSplit-1.0.0-debug.apk
+npm run android:release    # apk/SnapAndSplit-1.0.0.apk, signed with your own key (see below)
 ```
-Each command rebuilds the web bundle, copies it into `android/` and runs Gradle. On Windows the script does two things for you: it lets Java use Windows' own list of trusted certificates (an antivirus that scans HTTPS otherwise makes Gradle fail with "PKIX path building failed"), and it gives the build a temp folder of its own in `android/build/tmp` (Java could not open its local sockets in the Windows profile's Temp folder on the first build machine).
+Each command rebuilds the web bundle, copies it into `android/` and runs Gradle. It then checks the signature with Android's own `apksigner` and copies the finished file to `apk/` in the project folder. **That folder always holds exactly one file, and it is the one to send to a phone.** (Gradle's working copy stays under `android/app/build/outputs/apk/`.) On Windows the script does two things for you: it lets Java use Windows' own list of trusted certificates (an antivirus that scans HTTPS otherwise makes Gradle fail with "PKIX path building failed"), and it gives the build a temp folder of its own in `android/build/tmp` (Java could not open its local sockets in the Windows profile's Temp folder on the first build machine).
 
 ### Debug or release
-- **Debug APK:** signed automatically with a throw-away debug key. It installs on any phone and is right for testing. It is larger, not optimised, and Google Play does not accept it.
-- **Release APK:** optimised and much smaller (about 1.6 MB against 8.5 MB). It must be signed with your own key. Without `android/keystore.properties` the build produces `app-release-unsigned.apk`, which phones refuse to install.
+- **Debug APK:** signed automatically with this PC's debug key. It installs on any phone and is right for testing. It is larger, not optimised, and Google Play does not accept it.
+- **Release APK:** optimised and much smaller (about 1.6 MB against 8.5 MB). It must be signed with your own key. A phone refuses an unsigned APK with "App not installed as package appears to be invalid", so without `android/keystore.properties` the release command builds the debug APK instead and says so. (`node scripts/android-build.mjs release --unsigned` still builds the unsigned file, for inspection only.)
 - A phone treats the two as different publishers. To switch from one to the other, uninstall the app first (bills saved inside the app go with it).
 
 ### Sign the release APK (once)
@@ -193,12 +194,17 @@ Each command rebuilds the web bundle, copies it into `android/` and runs Gradle.
    keyAlias=snapandsplit
    keyPassword=YOUR-PASSWORD
    ```
-3. Run `npm run android:release`.
+3. Run `npm run android:release`. The signed file appears as `apk/SnapAndSplit-1.0.0.apk`.
 
 Both files are git-ignored and must never be committed or shared. Keep a backup of the `.jks` file and its password: an installed app can only be updated by an APK signed with the same key.
 
 ### Install on a phone
-Copy the APK to the phone (USB cable, Google Drive, or send it to yourself), open it from the Files app and allow "Install unknown apps" for that app when asked. Play Protect may offer to scan it; that is normal for an app from outside the Play Store. Then open Snap & Split, go to Settings and enter the beta code to turn on live AI.
+Send the file from `apk/` to the phone (USB cable, Google Drive, or send it to yourself), open it from the Files app and allow "Install unknown apps" for that app when asked. Play Protect may offer to scan it; that is normal for an app from outside the Play Store. Then open Snap & Split, go to Settings and enter the beta code to turn on live AI.
+
+If the phone refuses the file:
+- **"App not installed as package appears to be invalid"**: the file is not signed, or it was damaged on the way. Check that it is the file from `apk/` and that its size on the phone matches the size on the PC, delete the copy on the phone and send it again.
+- **"App not installed as package conflicts with an existing package"**: a copy signed with a different key (debug against release) is already installed. Uninstall it first.
+- **"App not installed as app isn't compatible with your phone"**: the phone runs an Android version older than 8.0.
 
 ### What is verified
 The APK is built, signed (debug) and its contents checked on the build PC. The web part was tested in a desktop browser at phone sizes against a production-mode server, with a stand-in for the native layer. It has not been run on a phone or emulator: the camera hand-over, microphone permission, speech recognition, spoken replies, the share sheet, back gesture, status bar and keyboard behaviour still need a check on a real device.

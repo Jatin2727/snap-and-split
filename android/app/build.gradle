@@ -7,8 +7,11 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
-// Release signing. The keystore and its passwords are read from android/keystore.properties, which is
-// git-ignored and never committed. Without that file the release APK is built unsigned.
+// Signing. Every APK is signed with both schemes (v1 "JAR" and v2), so any Android installer accepts it.
+// Release: the keystore and its passwords are read from android/keystore.properties, which is git-ignored
+// and never committed. Without that file a release build stays unsigned, and a phone refuses to install an
+// unsigned APK ("App not installed as package appears to be invalid"). scripts/android-build.mjs therefore
+// builds the debug APK instead when there is no key.
 def keystorePropsFile = rootProject.file('keystore.properties')
 def keystoreProps = new Properties()
 if (keystorePropsFile.exists()) {
@@ -31,12 +34,18 @@ android {
         }
     }
     signingConfigs {
+        debug {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
         release {
             if (keystorePropsFile.exists()) {
                 storeFile rootProject.file(keystoreProps['storeFile'])
                 storePassword keystoreProps['storePassword']
                 keyAlias keystoreProps['keyAlias']
                 keyPassword keystoreProps['keyPassword']
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }

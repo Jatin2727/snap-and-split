@@ -1,8 +1,11 @@
-// Builds the Android APK.
-//   node scripts/android-build.mjs debug      -> android/app/build/outputs/apk/debug/app-debug.apk
-//   node scripts/android-build.mjs release    -> android/app/build/outputs/apk/release/app-release.apk
-//                                                (signed only when android/keystore.properties exists)
+// Builds the Android APK and leaves one installable file in apk/ (in the project folder): that is the
+// file to send to a phone.
+//   node scripts/android-build.mjs debug      -> apk/SnapAndSplit-<version>-debug.apk
+//   node scripts/android-build.mjs release    -> apk/SnapAndSplit-<version>.apk, signed with your own key
+//                                                (android/keystore.properties). Without a key the debug APK
+//                                                is built instead, because a phone refuses an unsigned APK.
 // Add --no-sync to skip rebuilding the web bundle and copying it into the Android project.
+// Add --unsigned to build the unsigned release APK anyway (for inspection only; it cannot be installed).
 //
 // Needs Java 21+ and the Android SDK. They are looked for in JAVA_HOME / ANDROID_HOME first, then in
 // C:\Android (where the first build machine keeps them). The Gradle wrapper's jar is started directly
@@ -12,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const args = process.argv.slice(2);
-const kind = args.includes("release") ? "release" : "debug";
+let kind = args.includes("release") ? "release" : "debug";
 const root = path.resolve(import.meta.dirname, "..");
 const android = path.join(root, "android");
 const win = process.platform === "win32";
@@ -23,6 +26,20 @@ const run = (cmd, argv, opts = {}) => {
 };
 
 if (!fs.existsSync(path.join(android, "gradle", "wrapper", "gradle-wrapper.jar"))) fail("android/ project not found.");
+
+// --- signing key
+// A phone installs only signed APKs. A debug build is always signed (with this PC's debug key). A release
+// build is signed only with your own key; without one it comes out unsigned and every phone rejects it with
+// "App not installed as package appears to be invalid". So without a key the debug APK is built instead.
+const hasKey = fs.existsSync(path.join(android, "keystore.properties"));
+const unsigned = kind === "release" && !hasKey && args.includes("--unsigned");
+if (kind === "release" && !hasKey && !unsigned) {
+  console.log("\nNo signing key yet (android/keystore.properties is missing), so a release APK cannot be signed,");
+  console.log("and a phone refuses to install an unsigned APK (\"package appears to be invalid\").");
+  console.log("Building the debug APK instead: it installs on any phone and is right for testing.");
+  console.log("For a real release, create your key first: see README, \"Sign the release APK\".");
+  kind = "debug";
+}
 
 // --- Java 21 or newer
 const javaMajor = (home) => {
@@ -48,6 +65,7 @@ if (!args.includes("--no-sync")) {
 
 // --- Gradle
 const env = { ...process.env, JAVA_HOME: path.resolve(javaHome), ANDROID_HOME: path.resolve(sdk), ANDROID_SDK_ROOT: path.resolve(sdk) };
+const java = path.join(env.JAVA_HOME, "bin", win ? "java.exe" : "java");
 const beside = (name) => path.join(path.dirname(path.resolve(sdk)), name);
 // Reuse the Gradle download and library cache kept next to the SDK, when there is one.
 if (!env.GRADLE_USER_HOME && fs.existsSync(beside("gradle-home"))) env.GRADLE_USER_HOME = beside("gradle-home");
@@ -63,7 +81,7 @@ if (win) {
 }
 const task = kind === "release" ? "assembleRelease" : "assembleDebug";
 console.log(`\nBuilding the ${kind} APK (Java: ${env.JAVA_HOME}, SDK: ${env.ANDROID_HOME})\n`);
-run(path.join(env.JAVA_HOME, "bin", win ? "java.exe" : "java"),
+run(java,
   ["-Dorg.gradle.appname=gradlew", "-classpath", path.join("gradle", "wrapper", "gradle-wrapper.jar"), "org.gradle.wrapper.GradleWrapperMain", "--no-daemon", "--console=plain", task],
   { cwd: android, env });
 
@@ -71,8 +89,41 @@ run(path.join(env.JAVA_HOME, "bin", win ? "java.exe" : "java"),
 const out = path.join(android, "app", "build", "outputs", "apk", kind);
 const apks = fs.existsSync(out) ? fs.readdirSync(out).filter((f) => f.endsWith(".apk")) : [];
 if (!apks.length) fail(`The build finished but no APK was found in ${out}`);
-for (const f of apks) console.log(`\n${path.join(out, f)}  (${(fs.statSync(path.join(out, f)).size / 1048576).toFixed(2)} MB)`);
-if (kind === "release" && apks.some((f) => f.includes("unsigned"))) {
-  console.log("\nThis release APK is NOT signed, so phones will refuse to install it.");
-  console.log("Create your signing key and android/keystore.properties (see README, \"Android app\"), then run this again.");
+const mb = (f) => (fs.statSync(f).size / 1048576).toFixed(2);
+const built = path.join(out, apks.find((f) => f.includes("unsigned") === unsigned) ?? apks[0]);
+console.log(`\nBuilt: ${built}  (${mb(built)} MB)`);
+if (unsigned || path.basename(built).includes("unsigned")) {
+  console.log("\nThis release APK is NOT signed. A phone refuses to install it (\"package appears to be invalid\").");
+  console.log("It is for inspection only and is not copied to apk/. Do not send it to a phone.");
+  process.exit(unsigned ? 0 : 1);
 }
+
+// --- check the signature with Android's own checker (apksigner, part of the SDK build tools)
+const tools = path.join(sdk, "build-tools");
+const checker = fs.existsSync(tools)
+  ? fs.readdirSync(tools).sort((a, b) => b.localeCompare(a, undefined, { numeric: true })).map((v) => path.join(tools, v, "lib", "apksigner.jar")).find((j) => fs.existsSync(j))
+  : undefined;
+if (checker) {
+  const r = spawnSync(java, ["-jar", checker, "verify", built], { env, encoding: "utf8" });
+  if (r.status !== 0) {
+    const why = `${r.stderr || ""}${r.stdout || ""}`.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("Picked up")).slice(0, 3).join("\n");
+    fail(`${built}\nis not correctly signed, so a phone would refuse to install it.\n${why}`);
+  }
+  console.log("Signature: valid (checked with Android's apksigner).");
+} else console.log("Signature not checked: apksigner was not found in the SDK build tools.");
+
+// --- one install-ready copy in apk/, so there is exactly one file to send to a phone
+const version = (/versionName\s+"([^"]+)"/.exec(fs.readFileSync(path.join(android, "app", "build.gradle"), "utf8")) || [])[1] || "0";
+const ready = path.join(root, "apk");
+const dest = path.join(ready, `SnapAndSplit-${version}${kind === "debug" ? "-debug" : ""}.apk`);
+try {
+  fs.mkdirSync(ready, { recursive: true });
+  for (const f of fs.readdirSync(ready)) if (/^SnapAndSplit-.*\.apk$/.test(f)) fs.rmSync(path.join(ready, f));
+  fs.copyFileSync(built, dest);
+} catch (e) {
+  fail(`The APK was built, but it could not be copied to ${dest}\n(${e.message}). Is an older copy open in another program?`);
+}
+console.log(`\nReady to install: ${dest}  (${mb(dest)} MB)`);
+console.log(kind === "debug"
+  ? "Send this file to the phone. It is a debug build: fine for testing, not for the Play Store."
+  : "Send this file to the phone. It is signed with your own key.");
