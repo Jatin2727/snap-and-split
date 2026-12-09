@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { allocate, toMinor } from "../shared/money.ts";
+import { computeSplit } from "../shared/split.ts";
+import { applyTool } from "../shared/tools.ts";
+import type { SplitState } from "../shared/types.ts";
+import { assistantTurn, execute } from "../server/assistant.ts";
+import { ruleBasedPlan } from "../server/fallback-nlp.ts";
+import { demoReceipt, toReceipt } from "../server/parse.ts";
+import { expandName, normalizeItems } from "../server/rag.ts";
+
+const base = (): SplitState => ({
+  receipt: { ...demoReceipt(), items: normalizeItems(demoReceipt().items).items },
+  people: [{ id: "p1", name: "Jatin", isMe: true }, { id: "p2", name: "Priya", isMe: false }, { id: "p3", name: "Arjun", isMe: false }],
+  assignments: {}, payerId: null, extrasMode: "proportional",
+});
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const say = (s: SplitState, text: string) => execute(s, ruleBasedPlan(s, text));
+
+test("allocate never loses or invents a cent", () => {
+  assert.deepEqual(allocate(100, [1, 1, 1]), [34, 33, 33]);
+  assert.deepEqual(allocate(-100, [1, 1, 1]), [-34, -33, -33]);
+  for (const total of [1, 7, 999, 159495, 100001]) for (const w of [[1, 1], [1, 2, 3], [5, 1, 1, 1], [0.3, 0.7]]) {
+    assert.equal(sum(allocate(total, w)), total);
+  }
+  assert.equal(toMinor(1.005, "USD"), 101);
+  assert.equal(toMinor(19.99, "USD"), 1999);
+});
+
+test("demo receipt: totals reconcile with the printed total", () => {
+  const res = computeSplit(base());
+  assert.equal(res.grandTotal, 159495);
+  assert.equal(res.mismatch, 0);
+  assert.equal(sum(res.shares.map((s) => s.total)), res.grandTotal);
+});
+
+test("KB expands receipt abbreviations", () => {
+  assert.equal(expandName("ORG BNNA 1KG").name, "Organic bananas 1kg");
+  assert.equal(expandName("CHKN BRST BNLS 500G").category, "meat");
+  assert.match(base().receipt.items[3].name, /pizza/i);
+});
+
+test("brief example: 'Priya and I shared the pizza, Arjun skipped dessert'", () => {
+  const out = say(base(), "Priya and I shared the pizza, Arjun skipped dessert");
+  assert.equal(out.clarification, null);
+  assert.deepEqual(out.calls.map((c) => c.name), ["assign_item", "exclude_participant"]);
+  assert.ok(out.calls.every((c) => c.ok));
+  assert.deepEqual(Object.keys(out.state.assignments.i4).sort(), ["p1", "p2"]); // pizza: Jatin + Priya
+  assert.deepEqual(Object.keys(out.state.assignments.i7).sort(), ["p1", "p2"]); // ice cream: not Arjun
+  const res = computeSplit(out.state);
+  assert.equal(sum(res.shares.map((s) => s.total)), 159495);
+  assert.ok(res.shares[2].total < res.shares[0].total);
+});
+
+test("ambiguous or unknown input asks instead of guessing", () => {
+  const s = base();
+  s.receipt.items.push({ ...s.receipt.items[3], id: "i11", name: "Frozen pepperoni pizza", rawName: "FRZ PEP PZA" });
+  const two = say(s, "Priya had the pizza");
+  assert.ok(two.clarification, "two pizzas -> question");
+  assert.deepEqual(two.state, s, "nothing changed while asking");
+  const stranger = say(base(), "Rahul had the bread");
+  assert.match(stranger.clarification!.question, /Rahul/);
+  const missing = say(base(), "Priya had the sushi");
+  assert.ok(missing.clarification);
+});
+
+test("clarification answer is applied on the next turn", async () => {
+  const s = base();
+  const first = await assistantTurn({ state: s, text: "Rahul had the bread", history: [] });
+  assert.ok(first.clarification);
+  const second = await assistantTurn({
+    state: first.state, text: "Add Rahul",
+    history: [{ role: "user", text: "Rahul had the bread" }, { role: "assistant", text: first.reply }],
+  });
+  assert.equal(second.state.people.length, 4);
+  assert.deepEqual(Object.keys(second.state.assignments.i3), [second.state.people[3].id]);
+});
+
+test("payer, tip, weights, exclusions keep the bill consistent", () => {
+  let s = say(base(), "I paid the entire bill").state;
+  assert.equal(s.payerId, "p1");
+  assert.equal(computeSplit(s).settlements.length, 2);
+  s = applyTool(s, "update_item_share", { item_id: "i1", shares: [{ participant: "Priya", weight: 2 }, { participant: "me", weight: 1 }] }).state;
+  s = applyTool(s, "set_tip", { mode: "percent", value: 10 }).state;
+  const res = computeSplit(s);
+  assert.equal(sum(res.shares.map((x) => x.total)), res.grandTotal);
+  assert.equal(res.grandTotal, 151900 + 7595 + 15190);
+  const bad = applyTool(s, "exclude_participant", { item_ids: ["i2"], participants: ["Jatin", "Priya", "Arjun"] });
+  assert.equal(bad.ok, false, "cannot leave an item with nobody paying");
+  assert.equal(applyTool(s, "assign_item", { item_ids: ["zz"], participants: ["Priya"] }).ok, false);
+});
+
+test("receipt JSON is validated; non-receipts are rejected", () => {
+  assert.throws(() => toReceipt({ is_receipt: false, items: [] }, "ai"));
+  const r = toReceipt({ merchant: "Cafe", currency: "usd", items: [{ raw_name: "LATTE", name: "Latte", total: "4.50" }, { raw_name: "COUPON", name: "Coupon", total: 1, is_discount: true }], tax: 0.36, total: 3.86 }, "ai");
+  assert.equal(r.currency, "USD");
+  assert.equal(r.items[0].total, 450);
+  assert.equal(r.items[1].total, -100);
+  assert.equal(r.subtotal, null);
+});
