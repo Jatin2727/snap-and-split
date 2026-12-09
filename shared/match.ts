@@ -1,7 +1,7 @@
 // Small text-matching helpers used for names, items and the offline assistant.
 
 export function norm(s: string): string {
-  return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "").replace(/[^a-z0-9s]/g, " ").replace(/s+/g, " ").trim();
+  return s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function tokens(s: string): string[] {

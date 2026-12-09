@@ -1,0 +1,127 @@
+import { Bot, CheckCircle2, Home, ReceiptText, ScanLine, Users, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { SplitState } from "../shared/types.ts";
+import { api, play } from "./lib/api.ts";
+import { db, demoBills, type ChatMsg, type Profile, type SavedBill } from "./lib/store.ts";
+import { Assign } from "./screens/Assign.tsx";
+import { Assistant } from "./screens/Assistant.tsx";
+import { Dashboard } from "./screens/Dashboard.tsx";
+import { Items } from "./screens/Items.tsx";
+import { Scan } from "./screens/Scan.tsx";
+import { Settings } from "./screens/Settings.tsx";
+import { Settle } from "./screens/Settle.tsx";
+import { Welcome } from "./screens/Welcome.tsx";
+import { AppCtx, cx, type Ctx, type Screen } from "./ui.tsx";
+
+const TABS: { id: Screen; label: string; icon: typeof Home }[] = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "scan", label: "Scan", icon: ScanLine },
+  { id: "assign", label: "Split", icon: Users },
+  { id: "assistant", label: "Assistant", icon: Bot },
+  { id: "settle", label: "Settle", icon: ReceiptText },
+];
+
+export default function App() {
+  const [profile, setProfileS] = useState<Profile | null>(() => db.profile());
+  const [friends, setFriendsS] = useState<string[]>(() => db.friends());
+  const [bills, setBillsS] = useState<SavedBill[]>(() => db.bills());
+  const draft = useMemo(() => db.draft(), []);
+  const [state, setStateS] = useState<SplitState | null>(draft?.state ?? null);
+  const [paid, setPaid] = useState<Record<string, boolean>>(draft?.paid ?? {});
+  const [chat, setChat] = useState<ChatMsg[]>(draft?.chat ?? []);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [screen, setScreen] = useState<Screen>(profile ? "home" : "welcome");
+  const [toasts, setToasts] = useState<{ id: number; text: string; kind: "ok" | "error" }[]>([]);
+  const [provider, setProvider] = useState("…");
+
+  useEffect(() => { void api.health().then((h) => setProvider(h.provider)); }, []);
+  useEffect(() => { db.setDraft(state ? { state, paid, chat } : null); }, [state, paid, chat]);
+
+  const toast = useCallback((text: string, kind: "ok" | "error" = "ok") => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, text, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 5000 : 2600);
+  }, []);
+
+  if (!profile || screen === "welcome") {
+    return (
+      <Shell>
+        <Welcome
+          initial={profile?.name ?? ""}
+          onDone={(name) => {
+            const p: Profile = { name, payId: profile?.payId ?? "", sounds: profile?.sounds ?? true };
+            db.setProfile(p); setProfileS(p);
+            if (db.bills().length === 0) { const demo = demoBills(name); db.setBills(demo); setBillsS(demo); }
+            if (db.friends().length === 0) { db.setFriends(["Priya", "Arjun"]); setFriendsS(["Priya", "Arjun"]); }
+            play("tap", p.sounds);
+            setScreen("home");
+          }}
+        />
+      </Shell>
+    );
+  }
+
+  const ctx: Ctx = {
+    profile,
+    setProfile: (p) => { db.setProfile(p); setProfileS(p); },
+    friends,
+    setFriends: (f) => { db.setFriends(f); setFriendsS(db.friends()); },
+    bills,
+    setBills: (b) => { db.setBills(b); setBillsS(b); },
+    state,
+    setState: (s) => { setStateS(s); if (!s) { setPaid({}); setChat([]); setPreview(null); } },
+    paid, setPaid, chat, setChat, preview, setPreview,
+    screen,
+    go: (s) => { setScreen(s); window.scrollTo(0, 0); },
+    toast,
+    sound: (n) => play(n, profile.sounds),
+    provider,
+  };
+
+  const active: Screen = screen === "items" ? "scan" : screen === "settings" ? "home" : screen;
+  const View = { home: Dashboard, scan: Scan, items: Items, assign: Assign, assistant: Assistant, settle: Settle, settings: Settings, welcome: Dashboard }[screen];
+
+  return (
+    <AppCtx.Provider value={ctx}>
+      <Shell>
+        <main className="no-scrollbar flex-1 overflow-y-auto pb-24"><View /></main>
+
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4">
+          {toasts.map((t) => (
+            <div key={t.id} role="status" className={cx("rise pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium text-white shadow-xl", t.kind === "error" ? "bg-rose-600" : "bg-ink")}>
+              {t.kind === "error" ? <XCircle size={16} /> : <CheckCircle2 size={16} className="text-success" />}
+              <span>{t.text}</span>
+            </div>
+          ))}
+        </div>
+
+        <nav className="absolute inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-1.5 backdrop-blur">
+          <div className="grid grid-cols-5">
+            {TABS.map((t) => {
+              const on = active === t.id;
+              const center = t.id === "scan";
+              return (
+                <button key={t.id} aria-label={t.label} aria-current={on ? "page" : undefined} onClick={() => { ctx.sound("tap"); ctx.go(t.id); }}
+                  className={cx("flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition", on ? "text-brand" : "text-slate-400 hover:text-slate-600")}>
+                  <span className={cx("flex h-9 w-9 items-center justify-center rounded-2xl transition", center ? "grad -mt-5 h-12 w-12 text-white shadow-lg shadow-brand/30" : on && "bg-brand-soft")}>
+                    <t.icon size={center ? 24 : 20} />
+                  </span>
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </Shell>
+    </AppCtx.Provider>
+  );
+}
+
+/** Phone-width column, centred on larger screens. */
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto flex h-full max-w-[440px] flex-col bg-bg shadow-2xl sm:my-0">
+      <div className="relative flex h-full flex-col overflow-hidden">{children}</div>
+    </div>
+  );
+}
