@@ -2,32 +2,88 @@
 
 **Scan it. Split it. Settle it.** A mobile-first PWA that splits restaurant and grocery bills: photograph the receipt, say who had what, share exact amounts.
 
-## Run it
-```
+One Node.js project holds everything: the React front end (`src/`), the Express back end (`server/`) and the code they share (`shared/`).
+
+## Requirements
+- Windows 10/11, macOS or Linux
+- Node.js 20 or newer (built and tested on Node 26) and npm
+- Optional: Microsoft Edge, only for re-capturing store screenshots
+
+## Open and run in VS Code (Windows)
+1. **File → Open Folder…** and choose this folder.
+2. Open a terminal with **Ctrl + `** and run:
+
+```powershell
 npm install
+```
+```powershell
 npm run build
+```
+```powershell
 npm start
 ```
-Open http://localhost:8787 (landing page) or http://localhost:8787/app/ (the app). For development with hot reload: `npm run dev`, then http://localhost:5173/app/.
 
-## Environment
-Copy `.env.example` to `.env` and set **one** key:
-- `GEMINI_API_KEY` (default provider, model `gemini-2.5-flash`), or
-- `ANTHROPIC_API_KEY` (model `claude-opus-5-5`).
+3. Open **http://localhost:8787** (landing page) or **http://localhost:8787/app/** (the app).
+
+`npm start` runs the back end, which also serves the built front end, so one terminal is enough.
+The same commands are available under **Terminal → Run Task…**, and **F5** starts the API server in the debugger.
+
+### Development mode (hot reload)
+```powershell
+npm run dev
+```
+This starts the API on port 8787 and the Vite dev server on port 5173. Open **http://localhost:5173/app/**.
+
+### To use it on your phone
+Phone and computer on the same Wi-Fi: open `http://<your-computer-ip>:8787/app/`. The camera button needs HTTPS on most
+phones, so over plain Wi-Fi use **Upload** instead, or deploy the app to an HTTPS host.
+
+## Environment variables
+Copy `.env.example` to `.env` and set **one** key. `.env` is git-ignored; never commit it.
+
+| Variable | Needed | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | one of these two | Google Gemini (default provider) |
+| `ANTHROPIC_API_KEY` | one of these two | Anthropic Claude |
+| `GEMINI_MODEL` | no | default `gemini-2.5-flash` |
+| `CRUMBS_MODEL` | no | Claude model, default `claude-opus-5-5` |
+| `LLM_PROVIDER` | no | `gemini` or `claude`, when both keys are set |
+| `PORT` | no | default `8787` |
+| `DATA_DIR` | no | where saved bills are stored, default `./data` |
 
 With no key the app runs in **demo mode**: a sample receipt and a rule-based assistant, both labelled in the UI.
 
-## Structure
+## Commands
+| Command | What it does |
+|---|---|
+| `npm start` | back end + built app + landing page on :8787 |
+| `npm run dev` | API and front end with hot reload |
+| `npm run build` | build the front end into `dist/` |
+| `npm test` | 8 unit tests (split maths, assistant behaviour) |
+| `npm run e2e` | starts a server on :8799 and runs 24 end-to-end checks (demo mode, no AI spend) |
+| `npm run typecheck` | TypeScript check |
+| `npm run assets` | regenerate sounds and icons |
+| `npm run screenshots` | re-capture store screenshots (server must be running) |
+
+## Project structure
 ```
 shared/    types, integer-cent split engine, the assistant's defined functions
 server/    Express API: receipt parsing, assistant, retrieval, usage logging
 src/       React + Tailwind PWA (8 screens)
+public/    PWA manifest, service worker, icons, sounds
 landing/   one-page marketing site (served at /)
 brand/     logo, icon, store screenshots, sounds
 docs/      store listing (EN/HI/MR), brand kit, promo storyboard
-tests/     split maths and assistant behaviour
-AI_LOG.md, CREDITS_LOG.md   process log and token/credit log
+tests/     unit tests
+scripts/   dev runner, asset generators, screenshots, e2e check
+AI_LOG.md, CREDITS_LOG.md   AI process log and token/credit log
 ```
 
-## Checks
-`npm test` (8 tests) · `npm run typecheck` · `npm run assets` (sounds + icons) · `node scripts/make-screenshots.mjs` (needs the server running)
+## Known limits
+- Reading real receipt photos needs an AI key and has not been verified yet; only demo mode has been tested.
+- The promo video is a storyboard (`docs/promo-video.md`), not a rendered file.
+- Saved bills live in the browser's localStorage and in `data/` on the server; there are no user accounts.
+
+## Note for Windows
+The npm scripts call their tools as `node node_modules/...` because the `&` in a folder name such as `Snap & Split`
+breaks npm's usual command shims on Windows. Nothing to do on your side; it just works from any folder name.

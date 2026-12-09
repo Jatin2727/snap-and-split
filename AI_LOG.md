@@ -53,3 +53,10 @@ Token and credit numbers live in `CREDITS_LOG.md`.
 
 ## 9. Promo video
 - **Not rendered.** No ffmpeg or video tool on the machine. Delivered a timed storyboard, voiceover script, voice and music briefs and an `.srt` caption file in `docs/`.
+
+## 10. Final packaging and end-to-end check
+- **Tool:** Claude Code. **Prompt summary:** "Make the finished project a deliverable local repo: verify config, no secrets, run it, test it end to end, commit, prepare for GitHub. Do not push."
+- **Done:** VS Code tasks/launch/settings, `.gitattributes`, lockfile synced (it still listed the removed `concurrently`), README rewritten with Windows steps, `npm run e2e` added (24 checks against a live server in demo mode).
+- **What went wrong:** the first version of the e2e script deleted the real `data/` folder when it finished. It was empty at the time, but it would have wiped saved bills later. Fixed: the test now uses its own temporary `DATA_DIR`.
+- **Secrets check:** no `.env` in the repo; a pattern scan of every commit for Anthropic, Google and GitHub key formats and private keys found nothing.
+- **Still unverified:** real receipt photos (no key), sounds by ear, Hindi/Marathi by a native speaker.
