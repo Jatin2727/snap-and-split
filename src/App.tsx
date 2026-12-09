@@ -1,7 +1,7 @@
 import { Bot, CheckCircle2, Home, ReceiptText, ScanLine, Users, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SplitState } from "../shared/types.ts";
-import { api, play } from "./lib/api.ts";
+import { api, play, type Beta } from "./lib/api.ts";
 import { db, demoBills, newState, type ChatMsg, type Profile, type SavedBill } from "./lib/store.ts";
 import { Assign } from "./screens/Assign.tsx";
 import { Assistant } from "./screens/Assistant.tsx";
@@ -34,7 +34,9 @@ export default function App() {
   const [toasts, setToasts] = useState<{ id: number; text: string; kind: "ok" | "error" }[]>([]);
   const [provider, setProvider] = useState("…");
 
-  useEffect(() => { void api.health().then((h) => setProvider(h.provider)); }, []);
+  const [beta, setBeta] = useState<Beta | null>(null);
+  const refreshAccess = useCallback(() => api.health().then((h) => { setProvider(h.provider); setBeta(h.beta ?? null); }), []);
+  useEffect(() => { void refreshAccess(); }, [refreshAccess]);
 
   // Dev helper for store screenshots: /app/?shot=home|items|assign|assistant|settle seeds a sample split
   // through the real API and opens that screen. Nothing here runs in normal use.
@@ -100,6 +102,7 @@ export default function App() {
     toast,
     sound: (n) => play(n, profile.sounds),
     provider,
+    beta, refreshAccess,
   };
 
   const active: Screen = screen === "items" ? "scan" : screen === "settings" ? "home" : screen;

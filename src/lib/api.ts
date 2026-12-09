@@ -5,21 +5,29 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   try {
     res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   } catch {
-    throw new Error("Can't reach the Snap & Split server. Is it running?");
+    throw new Error(navigator.onLine === false
+      ? "You're offline. Scanning and the assistant need an internet connection."
+      : "Can't reach the Snap & Split server. It may be waking up; try again in a few seconds.");
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
   return json as T;
 }
 
+/** beta.required: this server asks for a code before live AI. granted: this device has entered it. available: a live model is configured. */
+export interface Beta { required: boolean; granted: boolean; available: boolean }
+export interface Health { provider: string; beta?: Beta }
+
 export const api = {
-  health: () => fetch("/api/health").then((r) => r.json() as Promise<{ provider: string }>).catch(() => ({ provider: "offline" })),
+  health: () => fetch("/api/health").then((r) => r.json() as Promise<Health>).catch((): Health => ({ provider: "offline" })),
+  unlock: (code: string) => post<{ granted: boolean }>("/api/access", { code }),
+  lock: () => fetch("/api/access", { method: "DELETE" }).catch(() => null),
   parse: (image: string | null, mediaType = "image/jpeg") => post<{ receipt: Receipt; expanded: number; demo: boolean }>("/api/parse-receipt", { image, mediaType }),
   assistant: (state: SplitState, text: string, history: { role: string; text: string }[]) =>
     post<{ state: SplitState; reply: string; calls: ToolCallLog[]; clarification: Clarification | null; provider: string }>("/api/assistant", { state, text, history }),
   saveBill: (state: SplitState) => post<{ id: string }>("/api/bills", { state }).catch(() => null),
   insights: (question: string) => post<{ answer: string; sources: string[] }>("/api/insights", { question }),
-  usage: () => fetch("/api/usage").then((r) => r.json()).catch(() => null),
+  usage: () => fetch("/api/usage").then((r) => (r.ok ? r.json() : null)).catch(() => null),
 };
 
 /** Downscale a photo in the browser: smaller upload, fewer image tokens, same legibility. */

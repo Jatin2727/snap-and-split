@@ -1,5 +1,6 @@
 import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { SplitState } from "../shared/types.ts";
+import type { Beta } from "./lib/api.ts";
 import type { ChatMsg, Profile, SavedBill } from "./lib/store.ts";
 
 export type Screen = "welcome" | "home" | "scan" | "items" | "assign" | "assistant" | "settle" | "settings";
@@ -24,6 +25,8 @@ export interface Ctx {
   toast: (text: string, kind?: "ok" | "error") => void;
   sound: (name: "tap" | "success" | "scan") => void;
   provider: string;
+  beta: Beta | null;
+  refreshAccess: () => Promise<void>;
 }
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx);

@@ -19,7 +19,7 @@ export function Scan() {
       app.setState(newState(out.receipt, app.profile, app.friends));
       app.setPaid({}); app.setChat([]);
       app.sound("scan");
-      app.toast(out.demo ? "Demo receipt loaded (no AI key set)" : `Read ${out.receipt.items.length} items${out.expanded ? `, expanded ${out.expanded} short names` : ""}`);
+      app.toast(out.demo ? (base64 && app.beta?.required && app.beta.available && !app.beta.granted ? "Demo receipt loaded. Enter the beta code in Settings to read real photos." : "Demo receipt loaded (no AI key set)") : `Read ${out.receipt.items.length} items${out.expanded ? `, expanded ${out.expanded} short names` : ""}`);
       app.go("items");
     } catch (e) {
       setError((e as Error).message);
@@ -79,7 +79,9 @@ export function Scan() {
         {app.provider === "demo" && (
           <Card className="mt-4 flex gap-2.5 !bg-amber-50 !p-3.5 text-[13px] text-amber-800 !shadow-none">
             <Info size={16} className="mt-0.5 shrink-0" />
-            <span><b>Demo mode.</b> No AI key is set on the server, so photos return a sample receipt. Add <code>GEMINI_API_KEY</code> to <code>.env</code> to read real receipts.</span>
+            {app.beta?.required && app.beta.available
+              ? <span><b>Demo mode.</b> Photos return a sample receipt until you enter the beta code. <button className="font-semibold underline" onClick={() => app.go("settings")}>Enter it in Settings</button> to read real receipts.</span>
+              : <span><b>Demo mode.</b> No AI key is set on the server, so photos return a sample receipt. Add <code>GEMINI_API_KEY</code> to <code>.env</code> to read real receipts.</span>}
           </Card>
         )}
       </div>

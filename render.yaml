@@ -1,0 +1,21 @@
+# Render Blueprint: one Node web service serves the landing page (/), the app (/app/) and the API (/api/).
+# Secrets are NOT stored here. Enter GEMINI_API_KEY and BETA_ACCESS_CODE in the Render dashboard.
+services:
+  - type: web
+    name: snap-and-split
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 26.13.0
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: BETA_ACCESS_CODE
+        sync: false

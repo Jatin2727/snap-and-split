@@ -34,7 +34,7 @@ after(() => { globalThis.fetch = realFetch; fs.rmSync(USAGE_DIR, { recursive: tr
 
 const usage = { promptTokenCount: 1200, candidatesTokenCount: 300, thoughtsTokenCount: 100 };
 const calls = (...fc: { name: string; args?: object }[]) => ({ candidates: [{ content: { parts: fc.map((functionCall) => ({ functionCall })) }, finishReason: "STOP" }], usageMetadata: usage });
-const IMG = Buffer.from("fake image bytes").toString("base64");
+const IMG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("fake image bytes ".repeat(8))]).toString("base64"); // JPEG header + filler
 const rows = () => fs.readFileSync(path.join(USAGE_DIR, "logs", "ai-usage.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 const state = (): SplitState => ({

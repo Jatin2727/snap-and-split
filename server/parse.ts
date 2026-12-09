@@ -5,6 +5,7 @@ import { toMinor } from "../shared/money.ts";
 import type { Category, Item, Receipt } from "../shared/types.ts";
 import { provider, visionExtract } from "./llm.ts";
 import { normalizeItems } from "./rag.ts";
+import { checkImage } from "./security.ts";
 
 const CATEGORIES = ["produce", "dairy", "meat", "bakery", "snacks", "beverages", "alcohol", "household", "personal_care", "pantry", "frozen", "prepared_food", "other"] as const;
 
@@ -123,16 +124,12 @@ export function toReceipt(raw: unknown, source: Receipt["source"]): Receipt {
   };
 }
 
-const MEDIA = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-
 export async function parseReceipt(imageBase64: string, mediaType: string): Promise<{ receipt: Receipt; expanded: number; demo: boolean }> {
   if (provider() === "demo" || !imageBase64) {
     const { items, expanded } = normalizeItems(demoReceipt().items);
     return { receipt: { ...demoReceipt(), items }, expanded, demo: true };
   }
-  if (!MEDIA.has(mediaType)) throw new Error(`Unsupported image type ${mediaType}. Use a JPEG or PNG photo.`);
-  if (!/^[A-Za-z0-9+/]+=*$/.test(imageBase64.slice(0, 4000))) throw new Error("That upload is not a valid image. Try taking the photo again.");
-  if (imageBase64.length > 14_000_000) throw new Error("That photo is too large. Retake it or upload a smaller one (under 10 MB).");
+  checkImage(imageBase64, mediaType);
 
   const raw = await visionExtract("receipt_parse", SYSTEM, SUBMIT_TOOL, imageBase64, mediaType, "Read this receipt and call submit_receipt.");
   const receipt = toReceipt(raw, "ai");

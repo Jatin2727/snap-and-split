@@ -1,5 +1,5 @@
 // Minimal offline shell: cache-first for static assets, network-only for the API.
-const CACHE = "snapsplit-v1";
+const CACHE = "snapsplit-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/app/"]))); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

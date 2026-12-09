@@ -2,6 +2,7 @@
   "name": "Snap & Split",
   "short_name": "Snap & Split",
   "description": "Scan it. Split it. Settle it.",
+  "id": "/app/",
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",

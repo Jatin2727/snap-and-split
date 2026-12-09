@@ -120,3 +120,23 @@ Token and credit numbers live in `CREDITS_LOG.md`.
 - **Verified by reading the code, not by running it:** the insecure-page branch (`isSecureContext` false shows the HTTPS message) and the 2.5 s Stop fallback.
 - **NOT verified, needs a physical device and a person:** a real microphone; the browser's permission prompt and its denial; real recognition accuracy and background noise; Android Chrome on a phone; the HTTPS requirement on a phone; audible speech output and whether a phone browser allows speech after the network reply; iOS Safari.
 - **Known limitations:** in demo mode a long unpunctuated sentence with several instructions gets "Who do you mean?" (Gemini handles it). Speech-to-text is done by the browser vendor's service, so audio leaves the device. Firefox has no speech recognition, so it shows the typing fallback.
+
+## 17. Public deployment readiness: beta access code, rate limits, Render setup
+- **Tool:** Claude Code (Fable 5.2). **Prompt summary:** "Make the existing PWA safe to put on a public HTTPS link on Render and installable on Android. Security first. Do not push or deploy."
+- **Problem found in the audit:** every AI endpoint was open, so anyone with the link could spend the Gemini key; saved bills, notes and usage figures were readable by any visitor.
+- **What was built (`server/security.ts`, wired in `server/index.ts`):**
+  - Guests get demo mode. Live Gemini needs `BETA_ACCESS_CODE`, checked on the server with a constant-time comparison; success sets a signed HttpOnly, Secure, SameSite=Strict cookie for 7 days. No code configured in production means demo for everyone.
+  - Five wrong codes per address per 15 minutes, then 429. Live AI limited per address, per unlocked device and by a daily total. A general per-address limit on the whole API.
+  - Shared bills, notes, Insights and usage return 403 to guests.
+  - Uploads must be a real JPEG, PNG, WebP or GIF (file signature checked) under 10 MB; bill payloads are shape- and size-checked. Correct 400, 401, 403, 404, 413, 415, 429 responses; internal error text is not sent to visitors in production.
+  - Security headers, same-origin check on writes, `trust proxy` on Render.
+- **App changes:** a beta-code field and install instructions in Settings; the demo notice points guests to Settings; honest offline message; `render.yaml`; manifest `id`; service-worker cache bumped.
+- **Unchanged:** function schemas, the calculation engine, the voice assistant, receipt prompts. Local development without `NODE_ENV=production` behaves as before.
+- **Tests actually run:**
+  - Unit: 32 of 32 (9 new security tests against the real Express app in production mode, Google stubbed).
+  - End-to-end demo mode: 24 of 24.
+  - Clean copy of the repository, Render's exact build command, started with `NODE_ENV=production`: 29 of 29 browser checks at phone size. These covered manifest, icons, service worker, Chrome's installability check, guest demo, wrong and right code, a live Gemini instruction, a real receipt photo read through the gated server (total 473.55), offline behaviour, and 7 screens at 360, 375, 390, 412 and 430 px.
+  - The key and the test code appear in no built file, no tracked file and no server log line.
+- **A mistake of mine:** the first production run showed "demo only" because my shell command failed to load the key into the test copy. Fixed the command, not the app.
+- **NOT done / NOT verified:** nothing is pushed or deployed. Not tested on Render itself, so the visitor-address header behind Render's proxy, the cold start and HTTPS cookies there are unverified. No physical Android test: install prompt, standalone launch, camera, microphone and spoken replies on a phone are unverified.
+- **Known limitations:** limits are in memory and reset on restart; testers share one bill history; `npm audit` reports one high-severity advisory in the `zod` dependency that was not changed here.

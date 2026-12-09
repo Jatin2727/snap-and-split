@@ -1,6 +1,7 @@
 // One small interface over whichever LLM key is configured: Gemini, Claude, or none (demo mode).
 // Every call is logged to CREDITS_LOG.md through server/usage.ts.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { ToolDef } from "../shared/tools.ts";
 import { callModel } from "./anthropic.ts";
 import { logUsage } from "./usage.ts";
@@ -11,7 +12,14 @@ export interface FnCall { name: string; args: Record<string, unknown> }
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
 
+/** Run a request in demo mode even though a key is configured (a guest on a public server). */
+export const demoScope = new AsyncLocalStorage<boolean>();
+
+/** Which model is configured on this server, ignoring who is asking. */
+export function configuredProvider(): Provider { return demoScope.run(false, provider); }
+
 export function provider(): Provider {
+  if (demoScope.getStore()) return "demo";
   const want = (process.env.LLM_PROVIDER || "").toLowerCase();
   const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
   if (want === "claude" && hasClaude) return "claude";
