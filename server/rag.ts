@@ -76,7 +76,7 @@ export interface SavedBill {
 }
 interface Store { bills: SavedBill[]; notes: { id: string; text: string; at: string }[] }
 
-const STORE = path.join(process.cwd(), "data", "store.json");
+const STORE = path.join(process.env.DATA_DIR || path.join(process.cwd(), "data"), "store.json");
 
 function load(): Store {
   try { return JSON.parse(fs.readFileSync(STORE, "utf8")) as Store; } catch { return { bills: [], notes: [] }; }
